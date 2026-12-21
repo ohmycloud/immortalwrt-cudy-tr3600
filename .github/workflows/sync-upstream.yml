@@ -1,0 +1,65 @@
+name: Sync Upstream ImmortalWrt 25.12 & Security Fixes
+
+on:
+  schedule:
+    # Every Monday at 02:00 UTC (10:00 CST)
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-upstream-25.12
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    name: Check upstream updates and patch compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync sources.json and verify patches against upstream
+        run: |
+          python3 -u scripts/sync_upstream.py --write --check-patches --report sync-report.md
+          cat sync-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run repository unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet sources.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open or update upstream sync Pull Request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="sync/upstream-25.12"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add sources.json
+          git commit -m "chore(upstream): sync ImmortalWrt openwrt-25.12 and feeds"
+          git push --force origin "$branch"
+          if gh pr view "$branch" >/dev/null 2>&1; then
+            gh pr edit "$branch" --body-file sync-report.md
+          else
+            gh pr create \
+              --base main \
+              --head "$branch" \
+              --title "chore(upstream): sync ImmortalWrt openwrt-25.12 security & feed updates" \
+              --body-file sync-report.md
+          fi

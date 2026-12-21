@@ -1,0 +1,573 @@
+From: immortalwrt-cudy-tr3600
+Subject: [PATCH 1/3] mediatek: filogic: add Cudy TR3600 v1 board support
+
+Add board support for Cudy TR3600 v1 (board R126, MediaTek MT7987B 2x A53,
+512 MiB DDR4, 256 MiB SPI-NAND with dual-slot UBI layout, 2x 2.5GbE LAN/WAN,
+MT7990 Wi-Fi 7, USB 3.0, PWM0 cooling fan).
+
+Combines official Cudy R126 DTS and 999-ubi-add-configurable-rootdev.patch
+with upstream OpenWrt PR #25860 conventions, RTL8221B EEE quirk fix
+(openwrt/openwrt#25996), PWM0 fan supply and 5-step thermal fallback trips,
+and MT7990E PCI identification for wifi-scripts/iwinfo.
+
+---
+ .../uboot-envtools/files/mediatek_filogic     |   6 +
+ .../files-ucode/usr/share/wifi_devices.json   |   1 +
+ .../lib/preinit/05_set_preinit_iface          |   1 +
+ .../mediatek/dts/mt7987b-cudy-tr3600-v1.dts   | 342 ++++++++++++++++++
+ .../filogic/base-files/etc/board.d/01_leds    |   3 +
+ .../filogic/base-files/etc/board.d/02_network |   1 +
+ target/linux/mediatek/image/filogic.mk        |  26 ++
+ .../999-ubi-add-configurable-rootdev.patch    |  90 +++++
+ 8 files changed, 470 insertions(+)
+ create mode 100644 target/linux/mediatek/dts/mt7987b-cudy-tr3600-v1.dts
+ create mode 100644 target/linux/mediatek/patches-6.12/999-ubi-add-configurable-rootdev.patch
+
+diff --git a/package/boot/uboot-tools/uboot-envtools/files/mediatek_filogic b/package/boot/uboot-tools/uboot-envtools/files/mediatek_filogic
+index 70e10cb..570203a 100644
+--- a/package/boot/uboot-tools/uboot-envtools/files/mediatek_filogic
++++ b/package/boot/uboot-tools/uboot-envtools/files/mediatek_filogic
+@@ -156,6 +156,12 @@ jiorouter,ax6000-jidu6j01)
+ 	envdev=/dev/$(nand_find_volume "$envubi" u-boot-env)
+ 	ubootenv_add_uci_config "$envdev" "0x0" "0x80000" "0x1f000" "5"
+ 	;;
++cudy,tr3600-v1)
++	. /lib/upgrade/nand.sh
++	envubi=$(nand_find_ubi ubi)
++	envdev=/dev/$(nand_find_volume "$envubi" u-boot-env)
++	ubootenv_add_uci_config "$envdev" "0x0" "0x80000" "0x80000" "1"
++	;;
+ openembed,som7981)
+ 	ubootenv_add_uci_config "/dev/mtd1" "0x0" "0x80000" "0x80000"
+ 	ubootenv_add_uci_sys_config "/dev/mtd3" "0x0" "0x100000" "0x100000"
+diff --git a/package/network/config/wifi-scripts/files-ucode/usr/share/wifi_devices.json b/package/network/config/wifi-scripts/files-ucode/usr/share/wifi_devices.json
+index 7c46dfc..cbdcc9a 100644
+--- a/package/network/config/wifi-scripts/files-ucode/usr/share/wifi_devices.json
++++ b/package/network/config/wifi-scripts/files-ucode/usr/share/wifi_devices.json
+@@ -192,6 +192,7 @@
+ 		[ "0x14c3", "0x7906", "0x14c3", "0x7906", 0, 0, "MediaTek", "MT7916AN" ],
+ 		[ "0x14c3", "0x7990", "0x14C3", "0x6639", 0, 0, "MediaTek", "MT7996E" ],
+ 		[ "0x14c3", "0x7992", "0x14C3", "0x7992", 0, 0, "MediaTek", "MT7992E" ],
++		[ "0x14c3", "0x7993", "0x14C3", "0x7993", 0, 0, "MediaTek", "MT7990E" ],
+ 		[ "0x14e4", "0xaa52", "0x14e4", "0xaa52", 0, 0, "Broadcom", "BCM43602" ],
+ 		[ "0x02d0", "0xa9a6", "0x0000", "0x0000", 0, 0, "Cypress", "CYW43455" ],
+ 		[ "0x02d0", "0x4345", "0x0000", "0x0000", 0, 0, "Cypress", "CYW43455" ],
+diff --git a/target/linux/mediatek/base-files/lib/preinit/05_set_preinit_iface b/target/linux/mediatek/base-files/lib/preinit/05_set_preinit_iface
+index 40b9a92..9704368 100644
+--- a/target/linux/mediatek/base-files/lib/preinit/05_set_preinit_iface
++++ b/target/linux/mediatek/base-files/lib/preinit/05_set_preinit_iface
+@@ -6,6 +6,7 @@ set_preinit_iface() {
+ 	cudy,tr3000-256mb-v1|\
+ 	cudy,tr3000-v1|\
+ 	cudy,tr3000-v1-ubootmod|\
++	cudy,tr3600-v1|\
+ 	glinet,gl-mt2500|\
+ 	glinet,gl-mt2500-airoha|\
+ 	glinet,gl-mt3000|\
+diff --git a/target/linux/mediatek/dts/mt7987b-cudy-tr3600-v1.dts b/target/linux/mediatek/dts/mt7987b-cudy-tr3600-v1.dts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/target/linux/mediatek/dts/mt7987b-cudy-tr3600-v1.dts
+@@ -0,0 +1,342 @@
++// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
++
++/dts-v1/;
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/input.h>
++#include <dt-bindings/leds/common.h>
++
++#include "mt7987b.dtsi"
++
++/ {
++	model = "Cudy TR3600 v1";
++	compatible = "cudy,tr3600-v1", "mediatek,mt7987b", "mediatek,mt7987";
++
++	aliases {
++		label-mac-device = &gmac1;
++		led-boot = &led_status_red;
++		led-failsafe = &led_status_red;
++		led-running = &led_status_white;
++		led-upgrade = &led_status_red;
++		serial0 = &uart0;
++	};
++
++	chosen {
++		bootargs = "console=ttyS0,115200n1 earlycon=uart8250,mmio32,0x11000000 pci=pcie_bus_perf";
++		stdout-path = "serial0:115200n8";
++	};
++
++	/* Override the 256 MiB node in mt7987b.dtsi: TR3600 v1 ships 512 MiB DDR4. */
++	memory {
++		device_type = "memory";
++		reg = <0 0x40000000 0 0x20000000>;
++	};
++
++	gpio-leds {
++		compatible = "gpio-leds";
++
++		led_status_white: led-0 {
++			color = <LED_COLOR_ID_WHITE>;
++			function = LED_FUNCTION_STATUS;
++			gpios = <&pio 48 GPIO_ACTIVE_LOW>;
++		};
++
++		led_status_red: led-1 {
++			color = <LED_COLOR_ID_RED>;
++			function = LED_FUNCTION_STATUS;
++			gpios = <&pio 46 GPIO_ACTIVE_LOW>;
++		};
++	};
++
++	gpio-keys {
++		compatible = "gpio-keys";
++
++		button-mode {
++			label = "mode";
++			linux,code = <BTN_0>;
++			linux,input-type = <EV_SW>;
++			gpios = <&pio 0 GPIO_ACTIVE_LOW>;
++			debounce-interval = <10>;
++		};
++
++		button-reset {
++			label = "reset";
++			linux,code = <KEY_RESTART>;
++			gpios = <&pio 1 GPIO_ACTIVE_LOW>;
++			debounce-interval = <10>;
++		};
++	};
++
++	fan_3p3v: regulator-fan-3p3v {
++		compatible = "regulator-fixed";
++		enable-active-high;
++		gpios = <&pio 6 GPIO_ACTIVE_HIGH>;
++		regulator-name = "fan";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++	};
++};
++
++&eth {
++	status = "okay";
++};
++
++&fan {
++	fan-supply = <&fan_3p3v>;
++	/* Five active levels for kernel fallback; userspace curve drives pwm1 smoothly. */
++	cooling-levels = <0 64 112 160 208 255>;
++	interrupt-parent = <&pio>;
++	interrupts = <5 IRQ_TYPE_EDGE_RISING>;
++	pinctrl-names = "default";
++	pinctrl-0 = <&fan_tach_pins>;
++	/* Linux 6.12 mt7987.dtsi defines #pwm-cells = <2> (channel, period_ns). */
++	pwms = <&pwm 0 50000>;
++	status = "okay";
++};
++
++&gmac0 {
++	nvmem-cells = <&macaddr_bdinfo_de00 1>;
++	nvmem-cell-names = "mac-address";
++	phy-handle = <&phy1>;
++	phy-mode = "2500base-x";
++	status = "okay";
++};
++
++&gmac1 {
++	nvmem-cells = <&macaddr_bdinfo_de00 0>;
++	nvmem-cell-names = "mac-address";
++	phy-handle = <&phy15>;
++	phy-mode = "internal";
++	status = "okay";
++};
++
++&mdio {
++	phy1: phy@1 {
++		compatible = "ethernet-phy-ieee802.3-c45";
++		reg = <1>;
++		reset-gpios = <&pio 42 GPIO_ACTIVE_LOW>;
++		reset-assert-us = <100000>;
++		reset-deassert-us = <120000>;
++		/* RTL8221B drops traffic at 100M/1G once EEE is negotiated (openwrt#25996). */
++		eee-broken-100tx;
++		eee-broken-1000t;
++	};
++
++	phy15: phy@f {
++		compatible = "ethernet-phy-ieee802.3-c45";
++		reg = <15>;
++		pinctrl-names = "i2p5gbe-led";
++		pinctrl-0 = <&i2p5gbe_led0_pins>;
++	};
++};
++
++&pcie0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pcie0_pins>;
++	reset-gpios = <&pio 38 GPIO_ACTIVE_HIGH>;
++	status = "okay";
++
++	pcie@0,0 {
++		reg = <0x0000 0 0 0 0>;
++		#address-cells = <3>;
++		#size-cells = <2>;
++		device_type = "pci";
++
++		wifi@0,0 {
++			compatible = "mediatek,mt76";
++			reg = <0x0000 0 0 0 0>;
++
++			#address-cells = <1>;
++			#size-cells = <0>;
++			ieee80211-freq-limit = <2400000 2500000>,
++					       <5170000 5835000>;
++
++			nvmem-cells = <&eeprom_factory_0>;
++			nvmem-cell-names = "eeprom";
++
++			/* Vendor layout: 2.4 GHz shares base MAC, 5 GHz uses base + 2. */
++			band@0 {
++				reg = <0>;
++				nvmem-cells = <&macaddr_bdinfo_de00 0>;
++				nvmem-cell-names = "mac-address";
++			};
++
++			band@1 {
++				reg = <1>;
++				nvmem-cells = <&macaddr_bdinfo_de00 2>;
++				nvmem-cell-names = "mac-address";
++			};
++		};
++	};
++};
++
++&pio {
++	fan_tach_pins: fan-tach-pins {
++		conf {
++			pins = "JTAG_JTMS";
++			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;	/* 10K */
++			input-enable;
++		};
++	};
++};
++
++&pwm {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm_pins>;
++	status = "okay";
++};
++
++&spi0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&spi0_flash_pins>;
++	status = "okay";
++
++	flash@0 {
++		compatible = "spi-nand";
++		reg = <0>;
++
++		spi-cal-enable;
++		spi-cal-mode = "read-data";
++		spi-cal-datalen = <7>;
++		spi-cal-data = /bits/ 8 <0x53 0x50 0x49 0x4e 0x41 0x4e 0x44>;
++		spi-cal-addrlen = <5>;
++		spi-cal-addr = /bits/ 32 <0x0 0x0 0x0 0x0 0x0>;
++
++		spi-max-frequency = <52000000>;
++		spi-tx-bus-width = <4>;
++		spi-rx-bus-width = <4>;
++
++		mediatek,nmbm;
++		mediatek,bmt-max-ratio = <1>;
++		mediatek,bmt-max-reserved-blocks = <64>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			partition@0 {
++				label = "BL2";
++				reg = <0x0 0x100000>;
++				read-only;
++			};
++
++			partition@100000 {
++				label = "backup";
++				reg = <0x100000 0x80000>;
++			};
++
++			partition@180000 {
++				label = "Factory";
++				reg = <0x180000 0x400000>;
++				read-only;
++
++				nvmem-layout {
++					compatible = "fixed-layout";
++					#address-cells = <1>;
++					#size-cells = <1>;
++
++					eeprom_factory_0: eeprom@0 {
++						reg = <0x0 0x1e00>;
++					};
++				};
++			};
++
++			partition@580000 {
++				label = "bdinfo";
++				reg = <0x580000 0x40000>;
++				read-only;
++
++				nvmem-layout {
++					compatible = "fixed-layout";
++					#address-cells = <1>;
++					#size-cells = <1>;
++
++					macaddr_bdinfo_de00: macaddr@de00 {
++						compatible = "mac-base";
++						reg = <0xde00 0x6>;
++						#nvmem-cell-cells = <1>;
++					};
++				};
++			};
++
++			partition@5c0000 {
++				label = "FIP";
++				reg = <0x5c0000 0x200000>;
++				read-only;
++			};
++
++			partition@7c0000 {
++				label = "ubi";
++				reg = <0x7c0000 0xe840000>;
++				compatible = "linux,ubi";
++			};
++		};
++	};
++};
++
++&ssusb {
++	status = "okay";
++};
++
++&tphyu3port0 {
++	status = "okay";
++};
++
++&uart0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart0_pins>;
++	status = "okay";
++};
++
++&cpu_thermal {
++	trips {
++		cpu_trip_fan_low: fan-low {
++			temperature = <65000>;
++			hysteresis = <5000>;
++			type = "active";
++		};
++
++		cpu_trip_fan_med: fan-med {
++			temperature = <72000>;
++			hysteresis = <5000>;
++			type = "active";
++		};
++
++		cpu_trip_fan_high: fan-high {
++			temperature = <80000>;
++			hysteresis = <5000>;
++			type = "active";
++		};
++
++		cpu_trip_fan_max: fan-max {
++			temperature = <88000>;
++			hysteresis = <5000>;
++			type = "active";
++		};
++	};
++
++	cooling-maps {
++		/delete-node/ cpu-active-high;
++		/delete-node/ cpu-active-low;
++
++		fan-low {
++			trip = <&cpu_trip_fan_low>;
++			cooling-device = <&fan 2 2>;
++		};
++
++		fan-med {
++			trip = <&cpu_trip_fan_med>;
++			cooling-device = <&fan 3 3>;
++		};
++
++		fan-high {
++			trip = <&cpu_trip_fan_high>;
++			cooling-device = <&fan 4 4>;
++		};
++
++		fan-max {
++			trip = <&cpu_trip_fan_max>;
++			cooling-device = <&fan 5 5>;
++		};
++	};
++};
+diff --git a/target/linux/mediatek/filogic/base-files/etc/board.d/01_leds b/target/linux/mediatek/filogic/base-files/etc/board.d/01_leds
+index 68744dd..d1234ab 100644
+--- a/target/linux/mediatek/filogic/base-files/etc/board.d/01_leds
++++ b/target/linux/mediatek/filogic/base-files/etc/board.d/01_leds
+@@ -102,6 +102,9 @@ cudy,wbr3000uax-v1-ubootmod)
+ 	ucidef_set_led_default "lan_off" "lan_off" "red:wps" "1"
+ 	ucidef_set_led_netdev "lan" "lan" "blue:lan" "br-lan" "link tx rx"
+ 	;;
++cudy,tr3600-v1)
++	ucidef_set_led_default "status" "Status" "white:status" "1"
++	;;
+ elecom,wrc-x3000gs3)
+ 	ucidef_set_led_netdev "wan" "wan" "green:wan" "wan"
+ 	;;
+diff --git a/target/linux/mediatek/filogic/base-files/etc/board.d/02_network b/target/linux/mediatek/filogic/base-files/etc/board.d/02_network
+index 16b54ae..5d862c4 100644
+--- a/target/linux/mediatek/filogic/base-files/etc/board.d/02_network
++++ b/target/linux/mediatek/filogic/base-files/etc/board.d/02_network
+@@ -161,6 +161,7 @@ mediatek_setup_interfaces()
+ 	cudy,tr3000-256mb-v1|\
+ 	cudy,tr3000-v1|\
+ 	cudy,tr3000-v1-ubootmod|\
++	cudy,tr3600-v1|\
+ 	glinet,gl-mt2500|\
+ 	glinet,gl-mt2500-airoha|\
+ 	glinet,gl-mt3000|\
+diff --git a/target/linux/mediatek/image/filogic.mk b/target/linux/mediatek/image/filogic.mk
+index 42bc1a7..89abcd1 100644
+--- a/target/linux/mediatek/image/filogic.mk
++++ b/target/linux/mediatek/image/filogic.mk
+@@ -1390,6 +1390,32 @@ define Device/cudy_tr3000-v1-ubootmod
+ endef
+ TARGET_DEVICES += cudy_tr3000-v1-ubootmod
+ 
++define Device/cudy_tr3600-v1
++  DEVICE_VENDOR := Cudy
++  DEVICE_MODEL := TR3600
++  DEVICE_VARIANT := v1
++  DEVICE_DTS := mt7987b-cudy-tr3600-v1
++  DEVICE_DTS_DIR := ../dts
++  SUPPORTED_DEVICES += R126
++  FILESYSTEMS := squashfs
++ifeq ($(IB),)
++ifneq ($(CONFIG_TARGET_ROOTFS_INITRAMFS_SEPARATE),)
++  ARTIFACTS += ram-recovery.itb
++  ARTIFACT/ram-recovery.itb := append-image-stage initramfs-kernel.bin
++endif
++endif
++  DEVICE_PACKAGES := mt7987-2p5g-phy-firmware kmod-mt7990-firmware \
++	kmod-hwmon-pwmfan kmod-usb3
++  KERNEL_IN_UBI := 1
++  KERNEL_LOADADDR := 0x40000000
++  UBINIZE_OPTS := -E 5
++  BLOCKSIZE := 128k
++  PAGESIZE := 2048
++  IMAGE_SIZE := 237824k
++  IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
++endef
++TARGET_DEVICES += cudy_tr3600-v1
++
+ define Device/cudy_wr3000-v1
+   DEVICE_VENDOR := Cudy
+   DEVICE_MODEL := WR3000
+diff --git a/target/linux/mediatek/patches-6.12/999-ubi-add-configurable-rootdev.patch b/target/linux/mediatek/patches-6.12/999-ubi-add-configurable-rootdev.patch
+new file mode 100644
+index 0000000..77e65e7
+--- /dev/null
++++ b/target/linux/mediatek/patches-6.12/999-ubi-add-configurable-rootdev.patch
+@@ -0,0 +1,90 @@
++--- a/drivers/mtd/ubi/block.c
+++++ b/drivers/mtd/ubi/block.c
++@@ -93,6 +93,12 @@ static DEFINE_IDR(ubiblock_minor_idr);
++ static DEFINE_MUTEX(devices_mutex);
++ static int ubiblock_major;
++ 
+++static char rootfs_volume[256] = "rootfs";
+++module_param_string(rootfs_volume, rootfs_volume, sizeof(rootfs_volume), 0444);
+++
+++static bool no_default_rootdev;
+++module_param(no_default_rootdev, bool, 0444);
+++
++ static int __init ubiblock_set_param(const char *val,
++ 				     const struct kernel_param *kp)
++ {
++@@ -433,8 +439,9 @@ int ubiblock_create(struct ubi_volume_in
++ 		 dev->ubi_num, dev->vol_id, vi->name);
++ 	mutex_unlock(&devices_mutex);
++ 
++-	if (!strcmp(vi->name, "rootfs") &&
+++	if (!strcmp(vi->name, rootfs_volume) &&
++ 	    IS_ENABLED(CONFIG_MTD_ROOTFS_ROOT_DEV) &&
+++		!no_default_rootdev &&
++ 	    ROOT_DEV == 0) {
++ 		pr_notice("ubiblock: device ubiblock%d_%d (%s) set to be root filesystem\n",
++ 			  dev->ubi_num, dev->vol_id, vi->name);
++@@ -602,7 +609,7 @@ static void ubiblock_create_auto_rootfs(
++ 	int ret, is_ubifs;
++ 	struct ubi_volume_desc *desc;
++ 
++-	if (strcmp(vi->name, "rootfs") &&
+++	if (strcmp(vi->name, rootfs_volume) &&
++ 	    strcmp(vi->name, "fit"))
++ 		return;
++ 
++--- a/kernel/Makefile
+++++ b/kernel/Makefile
++@@ -11,6 +11,8 @@ obj-y     = fork.o exec_domain.o panic.o
++ 	    kthread.o sys_ni.o nsproxy.o \
++ 	    notifier.o ksysfs.o cred.o reboot.o \
++ 	    async.o range.o smpboot.o ucount.o regset.o ksyms_common.o
+++		
+++obj-y += boot_param.o
++ 
++ obj-$(CONFIG_USERMODE_DRIVER) += usermode_driver.o
++ obj-$(CONFIG_MULTIUSER) += groups.o
++ 
++--- /dev/null
+++++ b/kernel/boot_param.c
++@@ -0,0 +1,40 @@
+++#include <linux/kernel.h>
+++#include <linux/moduleparam.h>
+++
+++#define BOOT_PARAM_STR_MAX_LEN			256
+++
+++bool dual_boot;
+++module_param(dual_boot, bool, 0444);
+++
+++static bool reset_boot_count;
+++module_param(reset_boot_count, bool, 0444);
+++
+++static bool no_split_rootfs_data;
+++module_param(no_split_rootfs_data, bool, 0444);
+++
+++static bool reserve_rootfs_data;
+++module_param(reserve_rootfs_data, bool, 0444);
+++
+++static uint boot_image_slot;
+++module_param(boot_image_slot, uint, 0444);
+++
+++static uint upgrade_image_slot;
+++module_param(upgrade_image_slot, uint, 0444);
+++
+++static char rootfs_data_part[BOOT_PARAM_STR_MAX_LEN];
+++module_param_string(rootfs_data_part, rootfs_data_part, BOOT_PARAM_STR_MAX_LEN, 0644);
+++
+++static char boot_kernel_part[BOOT_PARAM_STR_MAX_LEN];
+++module_param_string(boot_kernel_part, boot_kernel_part, BOOT_PARAM_STR_MAX_LEN, 0444);
+++
+++static char boot_rootfs_part[BOOT_PARAM_STR_MAX_LEN];
+++module_param_string(boot_rootfs_part, boot_rootfs_part, BOOT_PARAM_STR_MAX_LEN, 0444);
+++
+++static char upgrade_kernel_part[BOOT_PARAM_STR_MAX_LEN];
+++module_param_string(upgrade_kernel_part, upgrade_kernel_part, BOOT_PARAM_STR_MAX_LEN, 0444);
+++
+++static char upgrade_rootfs_part[BOOT_PARAM_STR_MAX_LEN];
+++module_param_string(upgrade_rootfs_part, upgrade_rootfs_part, BOOT_PARAM_STR_MAX_LEN, 0444);
+++
+++static char env_part[BOOT_PARAM_STR_MAX_LEN];
+++module_param_string(env_part, env_part, BOOT_PARAM_STR_MAX_LEN, 0444);

@@ -1,0 +1,44 @@
+name: Verify Patches & Repo Integrity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Audit, patch check, and regression tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run source secret audit
+        run: python3 scripts/audit_source.py
+
+      - name: Run Python unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Checkout pinned ImmortalWrt and apply TR3600 patches
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+
+          lock = json.loads(Path('sources.json').read_text(encoding='utf-8'))['immortalwrt']
+          src = Path('immortalwrt')
+          src.mkdir()
+          subprocess.run(['git', 'init', '-q'], cwd=src, check=True)
+          subprocess.run(['git', 'fetch', '-q', '--depth', '1', lock['url'], lock['commit']], cwd=src, check=True)
+          subprocess.run(['git', '-c', 'advice.detachedHead=false', 'checkout', '-q', 'FETCH_HEAD'], cwd=src, check=True)
+          for patch in sorted(Path('patches').glob('*.patch')):
+              print('Applying', patch.name)
+              subprocess.run(['git', 'apply', str(patch.resolve())], cwd=src, check=True)
+          PY
+
+      - name: Run TR3600 dual-slot preinit and upgrade regression tests
+        run: bash tests/run-all.sh immortalwrt

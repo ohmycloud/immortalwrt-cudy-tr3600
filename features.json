@@ -1,0 +1,151 @@
+{
+  "mlo_steering": {
+    "title": "Wi-Fi 7 MLO 管理与 2.5G 双核转发优化（luci-app-tr3600-mlo + packet-steering）",
+    "default": true,
+    "packages": [
+      "luci-app-tr3600-mlo",
+      "luci-i18n-tr3600-mlo-zh-cn",
+      "tr3600-packet-steering"
+    ],
+    "files": [
+      "usr/libexec/platform/packet-steering.sh",
+      "usr/share/luci/menu.d/luci-app-tr3600-mlo.json",
+      "www/luci-static/resources/view/network/wireless-mlo.js"
+    ]
+  },
+  "sqm": {
+    "title": "SQM 智能流控防卡顿（luci-app-sqm + CAKE）",
+    "default": true,
+    "packages": [
+      "luci-app-sqm",
+      "luci-i18n-sqm-zh-cn",
+      "sqm-scripts",
+      "kmod-sched-cake",
+      "kmod-ifb"
+    ],
+    "files": [
+      "etc/init.d/sqm",
+      "usr/share/luci/menu.d/luci-app-sqm.json"
+    ]
+  },
+  "wireguard": {
+    "title": "WireGuard VPN（轻量内网穿透/加密隧道）",
+    "default": true,
+    "packages": [
+      "luci-proto-wireguard",
+      "wireguard-tools",
+      "kmod-wireguard"
+    ],
+    "files": [
+      "usr/bin/wg",
+      "www/luci-static/resources/protocol/wireguard.js"
+    ]
+  },
+  "tailscale": {
+    "title": "Tailscale 异地组网（免公网 IP 远程回连）",
+    "default": true,
+    "packages": [
+      "luci-app-tailscale-community",
+      "tailscale"
+    ],
+    "files": [
+      "usr/sbin/tailscaled"
+    ]
+  },
+  "usb_suite": {
+    "title": "USB 上网与断网自动切换 + USB 存储（手机共享/随身 Wi-Fi/exFAT/NTFS3/ext4）",
+    "default": true,
+    "packages": [
+      "luci-app-tr3600-usb",
+      "kmod-usb3",
+      "kmod-usb-storage",
+      "kmod-usb-storage-uas",
+      "kmod-fs-ext4",
+      "kmod-fs-vfat",
+      "kmod-fs-exfat",
+      "kmod-fs-ntfs3",
+      "block-mount",
+      "kmod-usb-net-cdc-ether",
+      "kmod-usb-net-cdc-mbim",
+      "kmod-usb-net-cdc-ncm",
+      "kmod-usb-net-ipheth",
+      "kmod-usb-net-qmi-wwan",
+      "kmod-usb-net-rndis",
+      "kmod-usb-net-rtl8152",
+      "umbim",
+      "uqmi",
+      "usb-modeswitch",
+      "usbmuxd",
+      "usbutils"
+    ],
+    "files": [
+      "sbin/usbmode",
+      "etc/hotplug.d/net/30-tr3600-usb",
+      "etc/hotplug.d/iface/30-tr3600-failover",
+      "etc/init.d/tr3600-failover",
+      "usr/libexec/tr3600-failover"
+    ]
+  },
+  "ddns": {
+    "title": "动态域名 DDNS（Cloudflare / 阿里云 / 腾讯云 DNSPod）",
+    "default": true,
+    "packages": [
+      "luci-app-ddns",
+      "luci-i18n-ddns-zh-cn",
+      "ddns-scripts",
+      "ddns-scripts-services",
+      "ddns-scripts-cloudflare",
+      "ddns-scripts-aliyun",
+      "ddns-scripts-dnspod-v3"
+    ],
+    "files": [
+      "etc/init.d/ddns",
+      "usr/lib/ddns/dynamic_dns_updater.sh",
+      "usr/lib/ddns/update_cloudflare_com_v4.sh",
+      "usr/lib/ddns/update_aliyun_com.sh",
+      "usr/lib/ddns/update_dnspod_cn_v3.sh"
+    ]
+  },
+  "admin_tools": {
+    "title": "网页终端 ttyd + 文件管理 + 磁盘管理（仅限 LAN）",
+    "default": true,
+    "packages": [
+      "luci-app-ttyd",
+      "luci-i18n-ttyd-zh-cn",
+      "luci-app-filemanager",
+      "luci-i18n-filemanager-zh-cn",
+      "luci-app-diskman",
+      "luci-i18n-diskman-zh-cn"
+    ],
+    "files": [
+      "usr/bin/ttyd",
+      "usr/share/luci/menu.d/luci-app-filemanager.json"
+    ]
+  },
+  "samba4": {
+    "title": "Samba4 局域网文件共享（仅限 LAN，禁用 SMBv1）",
+    "default": true,
+    "packages": [
+      "luci-app-samba4",
+      "luci-i18n-samba4-zh-cn",
+      "samba4-server"
+    ],
+    "files": [
+      "etc/init.d/samba4"
+    ]
+  },
+  "wol_upnp": {
+    "title": "网络唤醒 WoL + UPnP（默认安全模式，按需开启）",
+    "default": true,
+    "packages": [
+      "luci-app-wol",
+      "luci-i18n-wol-zh-cn",
+      "luci-app-upnp",
+      "luci-i18n-upnp-zh-cn"
+    ],
+    "files": [
+      "usr/bin/etherwake",
+      "etc/init.d/miniupnpd"
+    ]
+  }
+}

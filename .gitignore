@@ -1,0 +1,15 @@
+# Local build tree and outputs
+/immortalwrt/
+/dist/
+/build*.log
+/features.txt
+
+# Official large vendor firmware binaries (kept locally for flashing/recovery)
+/official-firmware/
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+.DS_Store
+*.swp
+*~

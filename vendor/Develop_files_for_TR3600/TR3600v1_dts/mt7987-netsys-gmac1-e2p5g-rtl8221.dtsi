@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+
+&gmac0 {
+	mac-type = "gdm";
+	phy-mode = "2500base-x";
+	phy-handle = <&phy1>;
+};
+
+&mdio {
+	/delete-node/ switch@1;
+	phy1: phy@1 {
+		compatible = "ethernet-phy-id001c.c849","ethernet-phy-id4f51.ea19";
+		reg = <1>;
+		reset-gpios = <&pio 42 1>;
+		reset-assert-us = <100000>;
+		reset-deassert-us = <120000>;
+		phy-mode = "2500base-x";
+		full-duplex;
+		pause;
+	};
+};
+
+&hnat {
+	mtketh-wan = "eth0";
+	mtketh-lan = "eth1";
+};

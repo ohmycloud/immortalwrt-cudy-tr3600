@@ -1,0 +1,103 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_Hans\n"
+
+msgid "Set the operating channel and country under Wireless. Save both EHT radio settings before enabling an MLO access point."
+msgstr "请在无线设置中选择工作信道和国家或地区。启用 MLO 接入点前，请先保存两个射频的 EHT 设置。"
+
+msgid "Wireless settings"
+msgstr "无线设置"
+
+msgid "Radio status"
+msgstr "射频状态"
+
+msgid "Starting or changing channel"
+msgstr "正在启动或切换信道"
+
+msgid "Radio setup failed"
+msgstr "射频启动失败"
+
+msgid "Inactive"
+msgstr "未运行"
+
+msgid "Channel width"
+msgstr "信道宽度"
+
+msgid "Current setting (%s)"
+msgstr "当前设置（%s）"
+
+msgid "Current setting"
+msgstr "当前设置"
+
+msgid "This width needs an available channel block. Check Wireless for the channel, country and DFS settings."
+msgstr "此频宽需要完整可用的信道组。请在无线设置中检查信道、国家或地区以及 DFS 设置。"
+
+msgid "Driver capabilities"
+msgstr "驱动报告的能力"
+
+msgid "Up to %d MHz"
+msgstr "最高 %d MHz"
+
+msgid "Wi-Fi 7 single-user beamforming"
+msgstr "Wi-Fi 7 单用户波束成形"
+
+msgid "Wi-Fi 7 multi-user beamforming"
+msgstr "Wi-Fi 7 多用户波束成形"
+
+msgid "MLO access points"
+msgstr "MLO 接入点"
+
+msgid "MLO needs two Wi-Fi 7 radios on the same wireless device. Check the radio configuration and driver status."
+msgstr "MLO 需要同一无线设备上的两个 Wi-Fi 7 射频。请检查射频配置和驱动状态。"
+
+msgid "Add MLO access point"
+msgstr "添加 MLO 接入点"
+
+msgid "Configured radios"
+msgstr "配置的频段"
+
+msgid "Active links"
+msgstr "运行中的链路"
+
+msgid "Status unavailable"
+msgstr "无法读取运行状态"
+
+msgid "No active MLO links"
+msgstr "暂无运行中的 MLO 链路"
+
+msgid "Channel %d"
+msgstr "信道 %d"
+
+msgid "Puncturing active"
+msgstr "正在使用前导码打孔"
+
+msgid "MLD address %s"
+msgstr "MLD 地址 %s"
+
+msgid "Radios"
+msgstr "射频"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "Choose one 2.4 GHz and one 5 GHz radio on the same wireless device."
+msgstr "请选择同一无线设备上的一个 2.4 GHz 射频和一个 5 GHz 射频。"
+
+msgid "Enter an SSID between 1 and 32 bytes."
+msgstr "请输入 1 至 32 字节的 SSID。"
+
+msgid "WPA3 passphrase"
+msgstr "WPA3 密码"
+
+msgid "Enter a WPA3 passphrase between 8 and 63 bytes."
+msgstr "请输入 8 至 63 字节的 WPA3 密码。"
+
+msgid "GCMP-256 pairwise cipher"
+msgstr "GCMP-256 成对加密算法"
+
+msgid "SAE extended key"
+msgstr "SAE 扩展密钥"
+
+msgid "Enable both radios and save a supported EHT channel width for each radio before enabling MLO."
+msgstr "请先启用两个射频，并为每个射频保存受支持的 EHT 频宽，再启用 MLO。"

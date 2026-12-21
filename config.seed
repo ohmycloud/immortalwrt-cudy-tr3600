@@ -1,0 +1,142 @@
+# Target: Cudy TR3600 v1 (R126, MediaTek MT7987B, ImmortalWrt openwrt-25.12)
+CONFIG_TARGET_mediatek=y
+CONFIG_TARGET_mediatek_filogic=y
+CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y
+CONFIG_TARGET_ROOTFS_SQUASHFS=y
+CONFIG_TARGET_ROOTFS_INITRAMFS=y
+CONFIG_TARGET_ROOTFS_INITRAMFS_SEPARATE=y
+CONFIG_TARGET_INITRAMFS_COMPRESSION_XZ=y
+
+# Default LAN address (192.168.10.1/24), shared between normal boot and failsafe
+CONFIG_IMAGEOPT=y
+CONFIG_PREINITOPT=y
+CONFIG_TARGET_DEFAULT_LAN_IP_FROM_PREINIT=y
+CONFIG_TARGET_PREINIT_IP="192.168.10.1"
+CONFIG_TARGET_PREINIT_NETMASK="255.255.255.0"
+CONFIG_TARGET_PREINIT_BROADCAST="192.168.10.255"
+
+# Disable feeds without public apk repositories so on-router "apk upgrade" succeeds
+# CONFIG_FEED_honk is not set
+# CONFIG_FEED_tr3600 is not set
+# CONFIG_FEED_video is not set
+
+# Kernel BTF + eBPF + FTRACE for Honk (full CO-RE + native UDP receive tracing)
+CONFIG_KERNEL_DEBUG_INFO=y
+# CONFIG_KERNEL_DEBUG_INFO_REDUCED is not set
+CONFIG_KERNEL_DEBUG_INFO_BTF=y
+CONFIG_KERNEL_CGROUPS=y
+CONFIG_KERNEL_CGROUP_BPF=y
+CONFIG_KERNEL_FTRACE=y
+CONFIG_KERNEL_FUNCTION_TRACER=y
+CONFIG_KERNEL_DYNAMIC_FTRACE=y
+
+# Core system, hardware crypto, Wi-Fi 7 (MT7990), PWM fan, and U-Boot env tools
+CONFIG_PACKAGE_autocore=y
+CONFIG_PACKAGE_default-settings-chn=y
+CONFIG_PACKAGE_kmod-crypto-hw-safexcel=y
+CONFIG_PACKAGE_mt7987-2p5g-phy-firmware=y
+CONFIG_PACKAGE_kmod-mt7990-firmware=y
+CONFIG_PACKAGE_kmod-mt7996e=y
+CONFIG_PACKAGE_wpad-openssl=y
+CONFIG_WIFI_SCRIPTS_UCODE=y
+# CONFIG_PACKAGE_iw is not set
+CONFIG_PACKAGE_iw-full=y
+CONFIG_PACKAGE_kmod-hwmon-pwmfan=y
+CONFIG_PACKAGE_luci-app-tr3600-fan=y
+CONFIG_PACKAGE_uboot-envtools=y
+CONFIG_PACKAGE_ethtool=y
+CONFIG_PACKAGE_pciutils=y
+CONFIG_PACKAGE_curl=y
+CONFIG_PACKAGE_ca-bundle=y
+CONFIG_PACKAGE_openssh-sftp-server=y
+
+# LuCI with HTTPS (OpenSSL), Chinese UI, and 7Dollar default theme
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-ssl-openssl=y
+CONFIG_PACKAGE_luci-i18n-base-zh-cn=y
+CONFIG_PACKAGE_luci-app-firewall=y
+CONFIG_PACKAGE_luci-i18n-firewall-zh-cn=y
+CONFIG_PACKAGE_luci-app-package-manager=y
+CONFIG_PACKAGE_luci-i18n-package-manager-zh-cn=y
+CONFIG_PACKAGE_luci-theme-7dollar=y
+
+# Honk transparent proxy (honk-core + Doona UI + luci-app-honk + official geodata)
+CONFIG_PACKAGE_honk=y
+CONFIG_PACKAGE_luci-app-honk=y
+CONFIG_PACKAGE_v2ray-geoip=y
+CONFIG_PACKAGE_v2ray-geosite=y
+CONFIG_PACKAGE_kmod-sched-core=y
+CONFIG_PACKAGE_kmod-sched-bpf=y
+CONFIG_PACKAGE_kmod-veth=y
+CONFIG_PACKAGE_kmod-nft-queue=y
+CONFIG_PACKAGE_kmod-dummy=y
+CONFIG_PACKAGE_kmod-inet-diag=y
+CONFIG_PACKAGE_kmod-nft-socket=y
+CONFIG_PACKAGE_kmod-nft-tproxy=y
+CONFIG_PACKAGE_kmod-tun=y
+
+# >>> optional features, written by scripts/select_features.py
+# mlo_steering: Wi-Fi 7 MLO 管理与 2.5G 双核转发优化（luci-app-tr3600-mlo + packet-steering）
+CONFIG_PACKAGE_luci-app-tr3600-mlo=y
+CONFIG_PACKAGE_luci-i18n-tr3600-mlo-zh-cn=y
+CONFIG_PACKAGE_tr3600-packet-steering=y
+# sqm: SQM 智能流控防卡顿（luci-app-sqm + CAKE）
+CONFIG_PACKAGE_luci-app-sqm=y
+CONFIG_PACKAGE_luci-i18n-sqm-zh-cn=y
+CONFIG_PACKAGE_sqm-scripts=y
+CONFIG_PACKAGE_kmod-sched-cake=y
+CONFIG_PACKAGE_kmod-ifb=y
+# wireguard: WireGuard VPN（轻量内网穿透/加密隧道）
+CONFIG_PACKAGE_luci-proto-wireguard=y
+CONFIG_PACKAGE_wireguard-tools=y
+CONFIG_PACKAGE_kmod-wireguard=y
+# tailscale: Tailscale 异地组网（免公网 IP 远程回连）
+CONFIG_PACKAGE_luci-app-tailscale-community=y
+CONFIG_PACKAGE_tailscale=y
+# usb_suite: USB 上网与断网自动切换 + USB 存储（手机共享/随身 Wi-Fi/exFAT/NTFS3/ext4）
+CONFIG_PACKAGE_luci-app-tr3600-usb=y
+CONFIG_PACKAGE_kmod-usb3=y
+CONFIG_PACKAGE_kmod-usb-storage=y
+CONFIG_PACKAGE_kmod-usb-storage-uas=y
+CONFIG_PACKAGE_kmod-fs-ext4=y
+CONFIG_PACKAGE_kmod-fs-vfat=y
+CONFIG_PACKAGE_kmod-fs-exfat=y
+CONFIG_PACKAGE_kmod-fs-ntfs3=y
+CONFIG_PACKAGE_block-mount=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-mbim=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-ncm=y
+CONFIG_PACKAGE_kmod-usb-net-ipheth=y
+CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=y
+CONFIG_PACKAGE_kmod-usb-net-rndis=y
+CONFIG_PACKAGE_kmod-usb-net-rtl8152=y
+CONFIG_PACKAGE_umbim=y
+CONFIG_PACKAGE_uqmi=y
+CONFIG_PACKAGE_usb-modeswitch=y
+CONFIG_PACKAGE_usbmuxd=y
+CONFIG_PACKAGE_usbutils=y
+# ddns: 动态域名 DDNS（Cloudflare / 阿里云 / 腾讯云 DNSPod）
+CONFIG_PACKAGE_luci-app-ddns=y
+CONFIG_PACKAGE_luci-i18n-ddns-zh-cn=y
+CONFIG_PACKAGE_ddns-scripts=y
+CONFIG_PACKAGE_ddns-scripts-services=y
+CONFIG_PACKAGE_ddns-scripts-cloudflare=y
+CONFIG_PACKAGE_ddns-scripts-aliyun=y
+CONFIG_PACKAGE_ddns-scripts-dnspod-v3=y
+# admin_tools: 网页终端 ttyd + 文件管理 + 磁盘管理（仅限 LAN）
+CONFIG_PACKAGE_luci-app-ttyd=y
+CONFIG_PACKAGE_luci-i18n-ttyd-zh-cn=y
+CONFIG_PACKAGE_luci-app-filemanager=y
+CONFIG_PACKAGE_luci-i18n-filemanager-zh-cn=y
+CONFIG_PACKAGE_luci-app-diskman=y
+CONFIG_PACKAGE_luci-i18n-diskman-zh-cn=y
+# samba4: Samba4 局域网文件共享（仅限 LAN，禁用 SMBv1）
+CONFIG_PACKAGE_luci-app-samba4=y
+CONFIG_PACKAGE_luci-i18n-samba4-zh-cn=y
+CONFIG_PACKAGE_samba4-server=y
+# wol_upnp: 网络唤醒 WoL + UPnP（默认安全模式，按需开启）
+CONFIG_PACKAGE_luci-app-wol=y
+CONFIG_PACKAGE_luci-i18n-wol-zh-cn=y
+CONFIG_PACKAGE_luci-app-upnp=y
+CONFIG_PACKAGE_luci-i18n-upnp-zh-cn=y
+# <<< optional features

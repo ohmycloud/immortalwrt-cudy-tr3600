@@ -1,0 +1,17 @@
+#!/bin/sh
+# Board-level defaults for Cudy TR3600 v1 (R126):
+# - Hostname: Cudy-TR3600
+# - Country: CN
+# - Initial encrypted Wi-Fi (WPA2/WPA3-SAE compatibility mode) so the router can
+#   be configured safely over Wi-Fi without broadcasting an open AP.
+#   Change the passphrase immediately on first login.
+
+. /lib/functions/uci-defaults.sh
+
+board_config_update
+ucidef_set_hostname "Cudy-TR3600"
+ucidef_set_country "CN"
+ucidef_set_wireless "all" "Cudy-TR3600" "sae-mixed" "CudyTR3600!"
+board_config_flush
+
+exit 0

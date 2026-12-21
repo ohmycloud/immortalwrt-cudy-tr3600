@@ -1,0 +1,51 @@
+{
+  "immortalwrt": {
+    "url": "https://github.com/immortalwrt/immortalwrt.git",
+    "branch": "openwrt-25.12",
+    "commit": "8801380bef723c416a802c27d1d7fd09a87167bf",
+    "revision": "25.12-8801380bef"
+  },
+  "feeds": {
+    "packages": {
+      "url": "https://github.com/immortalwrt/packages.git",
+      "branch": "openwrt-25.12",
+      "commit": "8d87bed9f6714dfdafe807aedf63f0a35e36b8cc"
+    },
+    "luci": {
+      "url": "https://github.com/immortalwrt/luci.git",
+      "branch": "openwrt-25.12",
+      "commit": "f3a8385c9ed93ded6a6ed61ee481a08d6864dc99"
+    },
+    "routing": {
+      "url": "https://github.com/openwrt/routing.git",
+      "branch": "openwrt-25.12",
+      "commit": "bfe1c696846e6c5bf69df97d155f639879cf9729"
+    },
+    "telephony": {
+      "url": "https://github.com/openwrt/telephony.git",
+      "branch": "openwrt-25.12",
+      "commit": "c58ec5a6703966dcccb53d0919698c8aba3a9ef5"
+    },
+    "video": {
+      "url": "https://github.com/openwrt/video.git",
+      "branch": "openwrt-25.12",
+      "commit": "094bf58da6682f895255a35a84349a79dab4bf95"
+    }
+  },
+  "extra_feeds": {
+    "honk": {
+      "url": "https://github.com/kenzok8/openwrt-honk.git",
+      "branch": "main",
+      "commit": "ef86bcb33cfb32fdc82f1735c5dfe8a9d63398eb",
+      "install": ["honk", "luci-app-honk"]
+    }
+  },
+  "external_packages": {
+    "luci-theme-7dollar": {
+      "url": "https://github.com/itsmaiGe/luci-theme-7dollar.git",
+      "branch": "main",
+      "commit": "df1de12e0a3c0b44f53e90ffb3720aa22a9c3b3e",
+      "target": "feeds/luci/themes/luci-theme-7dollar"
+    }
+  }
+}

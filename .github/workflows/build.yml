@@ -1,0 +1,208 @@
+name: Build Cudy TR3600 v1 Firmware
+run-name: TR3600 25.12 Build #${{ github.run_number }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mlo_steering:
+        description: Wi-Fi 7 MLO 管理与 2.5G 双核转发优化（luci-app-tr3600-mlo + packet-steering）
+        type: boolean
+        default: true
+      sqm:
+        description: SQM 智能流控防卡顿（luci-app-sqm + CAKE）
+        type: boolean
+        default: true
+      wireguard:
+        description: WireGuard VPN（轻量内网穿透/加密隧道）
+        type: boolean
+        default: true
+      tailscale:
+        description: Tailscale 异地组网（免公网 IP 远程回连）
+        type: boolean
+        default: true
+      usb_suite:
+        description: USB 上网与断网自动切换 + USB 存储（手机共享/随身 Wi-Fi/exFAT/NTFS3/ext4）
+        type: boolean
+        default: true
+      ddns:
+        description: 动态域名 DDNS（Cloudflare / 阿里云 / 腾讯云 DNSPod）
+        type: boolean
+        default: true
+      admin_tools:
+        description: 网页终端 ttyd + 文件管理 + 磁盘管理（仅限 LAN）
+        type: boolean
+        default: true
+      samba4:
+        description: Samba4 局域网文件共享（仅限 LAN，禁用 SMBv1）
+        type: boolean
+        default: true
+      wol_upnp:
+        description: 网络唤醒 WoL + UPnP（默认安全模式，按需开启）
+        type: boolean
+        default: true
+      use_latest_upstream:
+        description: 使用 ImmortalWrt openwrt-25.12 官方最新提交（否则使用 sources.json 锁定提交）
+        type: boolean
+        default: false
+      release:
+        description: 编译校验通过后发布到 GitHub Releases
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'tr3600-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-tr3600-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build & Verify TR3600 v1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Apply feature selection
+        env:
+          INPUTS: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs) || '{}' }}
+        run: |
+          set -o pipefail
+          python3 scripts/select_features.py --inputs "$INPUTS" | tee features.txt
+          {
+            echo '### 本次编译配置'
+            echo '```'
+            cat features.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Free disk space and install host build dependencies
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/share/boost
+          sudo docker image prune --all --force > /dev/null || true
+          sudo bash scripts/install-build-deps.sh
+          df -h .
+          available=$(df --output=avail -B1G . | tail -n 1 | tr -d ' ')
+          [ "$available" -ge 35 ] || echo "::warning::可用磁盘仅剩 ${available} GB，编译空间偏紧"
+
+      - name: Prepare ImmortalWrt 25.12 source tree and .config
+        env:
+          USE_LATEST: ${{ inputs.use_latest_upstream || false }}
+        run: |
+          if [ "$USE_LATEST" = "true" ]; then
+            python3 -u scripts/prepare.py --latest
+          else
+            python3 -u scripts/prepare.py
+          fi
+
+      - name: Run repository and dual-slot regression tests
+        run: bash tests/run-all.sh immortalwrt
+
+      - name: Restore download cache
+        uses: actions/cache@v4
+        with:
+          path: immortalwrt/dl
+          key: dl-25.12-${{ hashFiles('sources.json', 'config.seed', 'package/**/Makefile') }}
+          restore-keys: dl-25.12-
+
+      - name: Download package sources
+        working-directory: immortalwrt
+        timeout-minutes: 60
+        run: |
+          for attempt in 1 2 3; do
+            make -j8 download && exit 0
+            echo "::warning::第 ${attempt} 次下载未完全成功，正在重试..."
+          done
+          make -j1 V=s download
+
+      - name: Compile firmware
+        working-directory: immortalwrt
+        timeout-minutes: 290
+        run: |
+          set -o pipefail
+          make -j"$(nproc)" 2>&1 | tee ../build.log && exit 0
+          echo '::warning::并行编译失败，切换单线程输出详细错误日志'
+          make -j1 V=s > ../build-verbose.log 2>&1 && exit 0
+          tail -n 200 ../build-verbose.log
+          exit 1
+
+      - name: Verify image, DTB, BTF, and dual-slot UBI budget
+        run: |
+          python3 -u scripts/verify.py
+          cp features.txt dist/
+          {
+            echo '### 产物 SHA-256'
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verified firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tr3600-firmware-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: UNVERIFIED-logs-${{ github.run_number }}
+          path: |
+            build.log
+            build-verbose.log
+            immortalwrt/.config
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.event_name == 'push' || inputs.release == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tr3600-firmware-${{ github.run_number }}
+          path: dist
+
+      - name: Verify checksums and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || format('tr3600-25.12-build-{0}-{1}', github.run_number, github.run_id) }}
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          {
+            echo '适用于 **Cudy TR3600 v1 (R126)**，基于官方 **ImmortalWrt openwrt-25.12 (Linux 6.12 LTS)**。'
+            echo
+            echo '- 默认管理地址：`https://192.168.10.1`（7Dollar 主题，HTTPS 重定向，仅 LAN 访问）'
+            echo '- 首次启动加密 Wi-Fi：`Cudy-TR3600`（WPA2/WPA3-SAE，初始密码 `CudyTR3600!`，请首次登录后立即修改）'
+            echo '- 从原厂首次刷入必须先刷官方中间固件 `cudy_tr3600-v1-sysupgrade_260715.bin`，再刷本固件 `*-squashfs-sysupgrade.bin`。'
+            echo
+            echo '```'
+            cat dist/features.txt
+            echo '```'
+            echo
+            echo '### SHA-256'
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+          } > notes.md
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Cudy TR3600 v1 ImmortalWrt 25.12 (#${GITHUB_RUN_NUMBER})" \
+            --notes-file notes.md

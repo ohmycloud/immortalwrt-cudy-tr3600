@@ -1,0 +1,8 @@
+{
+	"luci-app-tr3600-mlo": {
+		"description": "Read TR3600 Wi-Fi 7 radio and link status",
+		"read": {
+			"ubus": { "tr3600.wifi7": [ "status" ] }
+		}
+	}
+}

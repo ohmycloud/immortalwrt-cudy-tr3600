@@ -1,0 +1,91 @@
+From: immortalwrt-cudy-tr3600
+Subject: [PATCH 3/3] wifi, mt76, autocore: TR3600 stability and thermal fixes
+
+1. autocore: avoid blocking rpcd on Wi-Fi firmware temperature queries on
+   mediatek/filogic when /usr/libexec/tr3600-wifi-temp is present.
+2. wifi-scripts: reload network when newly probed MT7990 radios create
+   initial /etc/config/wireless so Wi-Fi starts on very first boot.
+3. wifi-scripts: keep board wireless defaults across 2.4 GHz and 5 GHz bands.
+4. mt76: scan channel 14 without HT to silence cfg80211 WARN stack traces.
+
+---
+ package/emortal/autocore/files/tempinfo                       |  9 +++++++++
+ .../999-wifi-mt76-scan-channel-14-without-HT.patch            | 21 +++++++++++++++++++++
+ .../files/etc/hotplug.d/ieee80211/10-wifi-detect              |  2 ++
+ .../config/wifi-scripts/files/lib/wifi/mac80211.uc            |  2 --
+ 4 files changed, 32 insertions(+), 2 deletions(-)
+ create mode 100644 package/kernel/mt76/patches/999-wifi-mt76-scan-channel-14-without-HT.patch
+
+diff --git a/package/emortal/autocore/files/tempinfo b/package/emortal/autocore/files/tempinfo
+index c9fbd6d..a7e2c11 100755
+--- a/package/emortal/autocore/files/tempinfo
++++ b/package/emortal/autocore/files/tempinfo
+@@ -12,6 +12,15 @@ ipq40xx/*|ipq806x/*)
+ mediatek/mt7622)
+ 	wifi_temp="$(awk '{printf("%.1f°C ", $0 / 1000)}' "$IEEE_PATH"/wl*/hwmon*/temp1_input 2>"/dev/null" | awk '$1=$1')"
+ 	;;
++mediatek/filogic)
++	if [ -x /usr/libexec/tr3600-wifi-temp ]; then
++		# rpcd waits for this script; read MT7996/MT7990 temperature asynchronously.
++		/usr/libexec/tr3600-wifi-temp
++		wifi_temp="$(awk 'FNR == NR {now = $1; next} FNR == 1 {if (now - $1 > 15) exit; next} {printf("%.1f°C ", $2 / 1000)}' "/proc/uptime" "/var/run/tr3600-wifi-temp" 2>"/dev/null" | awk '$1=$1')"
++	else
++		wifi_temp="$(awk '{printf("%.1f°C ", $0 / 1000)}' "$IEEE_PATH"/phy*/hwmon*/temp1_input 2>"/dev/null" | awk '$1=$1')"
++	fi
++	;;
+ *)
+ 	wifi_temp="$(awk '{printf("%.1f°C ", $0 / 1000)}' "$IEEE_PATH"/phy*/hwmon*/temp1_input 2>"/dev/null" | awk '$1=$1')"
+ 	;;
+diff --git a/package/kernel/mt76/patches/999-wifi-mt76-scan-channel-14-without-HT.patch b/package/kernel/mt76/patches/999-wifi-mt76-scan-channel-14-without-HT.patch
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/package/kernel/mt76/patches/999-wifi-mt76-scan-channel-14-without-HT.patch
+@@ -0,0 +1,21 @@
++Subject: wifi: mt76: switch to channel 14 without HT
++
++A scan visits every enabled channel with a 20 MHz HT definition. cfg80211
++regards channel 14 as valid without HT only, so each 2.4 GHz scan ended in a
++kernel warning with a stack trace at cfg80211_chandef_dfs_required(). The radio
++uses the same 20 MHz width in both cases.
++---
++--- a/mt76.h
+++++ b/mt76.h
++@@ -1816,7 +1816,10 @@ static inline bool
++ mt76_offchannel_chandef(struct mt76_phy *phy, struct ieee80211_channel *chan,
++ 			struct cfg80211_chan_def *chandef)
++ {
++-	cfg80211_chandef_create(chandef, chan, NL80211_CHAN_HT20);
+++	/* cfg80211 accepts channel 14 without HT only */
+++	cfg80211_chandef_create(chandef, chan,
+++				chan->center_freq == 2484 ? NL80211_CHAN_NO_HT :
+++							    NL80211_CHAN_HT20);
++ 	if (phy->main_chandef.chan != chan)
++ 		return true;
++ 
+diff --git a/package/network/config/wifi-scripts/files/etc/hotplug.d/ieee80211/10-wifi-detect b/package/network/config/wifi-scripts/files/etc/hotplug.d/ieee80211/10-wifi-detect
+index a9d5f70..297e94f 100644
+--- a/package/network/config/wifi-scripts/files/etc/hotplug.d/ieee80211/10-wifi-detect
++++ b/package/network/config/wifi-scripts/files/etc/hotplug.d/ieee80211/10-wifi-detect
+@@ -1,6 +1,8 @@
+ #!/bin/sh
+ 
+ [ "${ACTION}" = "add" ] && [ -f /etc/board.json ] && {
++	known="$(uci -q show wireless)"
+ 	/sbin/wifi config
++	[ "$(uci -q show wireless)" = "$known" ] || ubus call network reload
+ 	ubus call network.wireless retry
+ }
+diff --git a/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc b/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
+index 78f1187..e18454b 100644
+--- a/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
++++ b/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
+@@ -88,8 +88,6 @@ for (let phy_name, phy in wlan) {
+ 		if (board.wlan.defaults) {
+ 			defaults = board.wlan.defaults.ssids?.[band_name]?.ssid ? board.wlan.defaults.ssids?.[band_name] : board.wlan.defaults.ssids?.all;
+ 			country = board.wlan.defaults.country;
+-			if (!country && band_name != '2g')
+-				defaults = null;
+ 			num_global_macaddr = board.wlan.defaults.ssids?.[band_name]?.mac_count;
+ 		}
+ 

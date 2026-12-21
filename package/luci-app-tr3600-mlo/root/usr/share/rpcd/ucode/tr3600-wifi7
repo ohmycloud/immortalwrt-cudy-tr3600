@@ -1,0 +1,133 @@
+'use strict';
+
+import { readfile } from 'fs';
+import * as nl from 'nl80211';
+import { connect } from 'ubus';
+
+const channel_widths = [ 20, 20, 40, 80, '80+80', 160 ];
+const bus = connect();
+
+function wireless_band(freq) {
+	if (freq >= 2412 && freq <= 2484)
+		return '2g';
+	if (freq >= 5000 && freq < 5900)
+		return '5g';
+}
+
+function channel_number(freq, band) {
+	if (freq == 2484)
+		return 14;
+	return (freq - (band == '2g' ? 2407 : 5000)) / 5;
+}
+
+function radio_capabilities(phy, config) {
+	let band = config.band;
+	if (band != '2g' && band != '5g')
+		return;
+
+	let data = phy?.wiphy_bands?.[band == '2g' ? 0 : 1];
+	if (!data)
+		return;
+	let ap = filter(data.iftype_data ?? [], (entry) => entry.iftypes?.ap && length(entry.eht_cap_phy))[0];
+	if (!ap)
+		return;
+
+	let radio = config.radio != null ? filter(phy.radios ?? [], (entry) => entry.index == config.radio)[0] : null;
+	let he = ap.he_cap_phy?.[0] ?? 0;
+	let eht = ap.eht_cap_phy;
+	let widths = [ 20 ];
+	if (band == '2g' ? (he & 0x02) : (he & 0x04))
+		push(widths, 40);
+	if (band == '5g' && (he & 0x04))
+		push(widths, 80);
+	if (band == '5g' && (he & 0x08))
+		push(widths, 160);
+
+	let mcs = ap.eht_cap_mcs_set;
+	let channels = [];
+	for (let freq in data.freqs) {
+		if (wireless_band(freq.freq) != band)
+			continue;
+		if (radio && !length(filter(radio.freq_ranges, (range) =>
+		    freq.freq * 1000 >= range.start && freq.freq * 1000 <= range.end)))
+			continue;
+		push(channels, {
+			channel: channel_number(freq.freq, band),
+			allowed: !(freq.disabled || freq.no_ir || freq.no_20mhz || freq.no_eht),
+			dfs: !!freq.radar,
+			no_40_above: !!freq.no_ht40_plus,
+			no_40_below: !!freq.no_ht40_minus,
+			no_80: !!freq.no_80mhz,
+			no_160: !!freq.no_160mhz,
+		});
+	}
+
+	return {
+		phy: phy.wiphy_name,
+		index: radio?.index,
+		widths,
+		channels,
+		qam4096: !!(mcs?.[length(mcs) == 4 ? 3 : 2] & 0xf0),
+		su_beamforming: !!(eht[0] & 0x20),
+		mu_beamforming: !!(eht[7] & 0x70),
+	};
+}
+
+function snapshot() {
+	let state = bus?.call('network.wireless', 'status');
+	let phys = nl.request(nl.const.NL80211_CMD_GET_WIPHY, nl.const.NLM_F_DUMP, { split_wiphy_dump: true });
+	let devices = nl.request(nl.const.NL80211_CMD_GET_INTERFACE, nl.const.NLM_F_DUMP);
+	let board = json(readfile('/etc/board.json') ?? '{}');
+	let phys_by_name = {}, phys_by_path = {}, links_by_ifname = {};
+
+	for (let phy in phys) {
+		if (!phy?.wiphy_name)
+			continue;
+		phys_by_name[phy.wiphy_name] = phy;
+		let path = board.wlan?.[phy.wiphy_name]?.path;
+		if (path)
+			phys_by_path[path] = phy;
+	}
+
+	for (let dev in devices) {
+		if (dev?.iftype != nl.const.NL80211_IFTYPE_AP || !length(dev.mlo_links))
+			continue;
+		let links = [];
+		for (let link in dev.mlo_links) {
+			let band = wireless_band(link.wiphy_freq);
+			if (!band || link.mlo_link_disabled)
+				continue;
+			push(links, {
+				id: link.link_id,
+				band,
+				channel: channel_number(link.wiphy_freq, band),
+				width: channel_widths[link.channel_width],
+				puncturing: link.punct_bitmap ?? 0,
+				bssid: link.mac,
+			});
+		}
+		links_by_ifname[dev.ifname] = { address: dev.mld_addr ?? dev.mac, links };
+	}
+
+	let radios = {}, access_points = {};
+	for (let name, radio in state) {
+		let config = radio.config ?? {};
+		let phy = (config.path ? phys_by_path[config.path] : null) ??
+		          (config.phy ? phys_by_name[config.phy] : null);
+		radios[name] = {
+			capabilities: radio_capabilities(phy, config),
+			up: radio.up,
+			pending: radio.pending,
+			failed: radio.retry_setup_failed,
+		};
+		for (let iface in radio.interfaces) {
+			let active = links_by_ifname[iface.ifname];
+			if (iface.config.mlo && active)
+				access_points[iface.section] = active;
+		}
+	}
+
+	return { radios, access_points, runtime_available: state != null && devices != null };
+}
+
+return { 'tr3600.wifi7': { status: { call: snapshot } } };

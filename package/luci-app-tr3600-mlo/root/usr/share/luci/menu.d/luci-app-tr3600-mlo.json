@@ -1,0 +1,11 @@
+{
+	"admin/network/wireless-mlo": {
+		"title": "Wi-Fi 7",
+		"order": 16,
+		"action": { "type": "view", "path": "network/wireless-mlo" },
+		"depends": {
+			"acl": [ "luci-mod-network-config", "luci-app-tr3600-mlo" ],
+			"uci": { "wireless": { "@wifi-device": true } }
+		}
+	}
+}
