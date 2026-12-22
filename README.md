@@ -31,7 +31,7 @@
 | `tailscale` | 关 | Tailscale 异地组网（体积 ~10.6 MiB；内核依赖 `kmod-tun` 已内置，**强烈推荐刷机后一行 `apk` 装入 140 MiB 的 `rootfs_data`**） |
 | `samba4` | 关 | Samba4 局域网文件共享（体积 ~10.4 MiB，如无特殊需求推荐使用默认内置的 `ksmbd`） |
 
-> **双槽容量自动守护 & 140 MiB Overlay 合理利用**：TR3600 原厂 UBI 双槽中，单槽只读固件安全上限为 `324 LEB`（~39.2 MiB），但共享数据分区 `rootfs_data` 高达 **140.1 MiB**。固件默认开启 1 MiB SquashFS 块压缩并使用轻量内核级 `ksmbd`，单槽占用仅约 ~235 LEB；需要 Tailscale 时，在路由器 SSH 中直接执行：
+> **双槽容量自动守护 & 140 MiB Overlay 合理利用**：TR3600 原厂 UBI 双槽中，单槽只读固件安全上限为 `324 LEB`（~39.2 MiB），但共享数据分区 `rootfs_data` 高达 **140.1 MiB**。固件默认开启 1 MiB SquashFS 块压缩并使用轻量内核级 `ksmbd`，真机实测单槽占用 **`278 LEB`**（`kernel 48 LEB + rootfs 230 LEB`），双槽之外仍保留充足空闲空间；需要 Tailscale 时，在路由器 SSH 中直接执行：
 > ```sh
 > apk update && apk add tailscale luci-app-tailscale-community
 > ```
@@ -105,7 +105,7 @@ docs/                         刷机/救砖指南与安全服务配置手册
 
 ## 详细文档
 
-- [刷机、升级与救砖指南](docs/flashing-and-recovery.md)（含 Cudy 原厂 2.5.19 → 中间固件 → ImmortalWrt 全步骤）
+- [刷机、升级与救砖指南](docs/flashing-and-recovery.md)（含原厂 2.5.19 首次刷入、从第三方单槽大分区 OpenWrt 直接迁移、真机验收基线与 macOS TFTP 救砖避坑）
 - [安全加固与服务配置说明](docs/security-and-services.md)（含 Honk、7Dollar、风扇曲线、USB 切换与各服务安全建议）
 - [Cudy 官方参考文件与校验表](vendor/README.md)
 
