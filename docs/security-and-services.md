@@ -5,7 +5,7 @@
 本固件在首启阶段通过 `/etc/board.d/99-tr3600-defaults`、`/etc/sysctl.d/99-tr3600-security.conf` 与 `/etc/uci-defaults/99-tr3600-hardening` 应用以下加固策略（仅在首次初始化时写入一次，不覆盖管理员后续修改）：
 
 1. **管理面最小暴露原则**
-   - **LuCI**：启用 `luci-ssl-openssl`（HTTPS）并自动将 HTTP 重定向至 HTTPS；开启 `rfc1918_filter` 防 DNS Rebinding，禁止目录浏览与符号链接遍历。
+   - **LuCI**：启用 `luci-ssl-openssl`（HTTPS）并自动将 HTTP 重定向至 HTTPS；开启 `rfc1918_filter` 防 DNS Rebinding，禁止目录浏览（保留 `no_symlinks=0` 以兼容 `cgi-io` 符号链接，保障软件包管理、备份导出与文件管理器上传/下载正常）。
    - **SSH (`dropbear`)**：仅绑定 `lan` 接口，关闭 `GatewayPorts`。建议首次登录后在「系统 → 管理权 → SSH 密钥」添加公钥，随后关闭密码登录。
    - **网页终端 (`ttyd`)**：仅监听 `@lan`，切勿映射到公网。
    - **Honk API / Doona**：默认仅监听 `127.0.0.1:9527`（由 LuCI 反代/鉴权访问）或可信 LAN，Clash API 默认关闭且密钥独立存放在权限 `0600` 的 `/etc/honk/secrets.dae`。

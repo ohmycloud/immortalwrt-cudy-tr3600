@@ -42,6 +42,7 @@ CORE_FILES_IN_ROOTFS = [
     'usr/libexec/tr3600-fan',
     'usr/libexec/tr3600-wifi-temp',
     'www/luci-static/7dollar/cascade.css',
+    'www/luci-static/7dollar/tr3600-polish.css',
     'usr/bin/honk-core',
     'etc/init.d/honk',
     'usr/libexec/rpcd/honk',

@@ -38,6 +38,20 @@ jobs:
           for patch in sorted(Path('patches').glob('*.patch')):
               print('Applying', patch.name)
               subprocess.run(['git', 'apply', str(patch.resolve())], cwd=src, check=True)
+
+          ext_pkgs = json.loads(Path('sources.json').read_text(encoding='utf-8')).get('external_packages', {})
+          for pkg_name, spec in ext_pkgs.items():
+              ext_dir = Path('patches-ext') / pkg_name
+              if not ext_dir.is_dir():
+                  continue
+              dest = Path(f'.ext-{pkg_name}')
+              dest.mkdir()
+              subprocess.run(['git', 'init', '-q'], cwd=dest, check=True)
+              subprocess.run(['git', 'fetch', '-q', '--depth', '1', spec['url'], spec['commit']], cwd=dest, check=True)
+              subprocess.run(['git', '-c', 'advice.detachedHead=false', 'checkout', '-q', 'FETCH_HEAD'], cwd=dest, check=True)
+              for patch in sorted(ext_dir.glob('*.patch')):
+                  print(f'Applying {pkg_name}/{patch.name}')
+                  subprocess.run(['git', 'apply', str(patch.resolve())], cwd=dest, check=True)
           PY
 
       - name: Run TR3600 dual-slot preinit and upgrade regression tests

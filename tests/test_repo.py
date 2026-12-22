@@ -133,6 +133,7 @@ class RepoIntegrityTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, f'sh -n failed on {path}:\n{res.stderr}')
 
         bash_files = [
+            ROOT / 'scripts/deploy-ui-live.sh',
             ROOT / 'scripts/install-build-deps.sh',
             ROOT / 'tests/run-all.sh',
             ROOT / 'tests/test-preinit.sh',
@@ -141,6 +142,32 @@ class RepoIntegrityTests(unittest.TestCase):
         for path in bash_files:
             res = subprocess.run(['bash', '-n', str(path)], capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, f'bash -n failed on {path}:\n{res.stderr}')
+
+    def test_hardening_keeps_uhttpd_symlinks_for_cgi_io(self):
+        hardening = (ROOT / 'files/etc/uci-defaults/99-tr3600-hardening').read_text(encoding='utf-8')
+        self.assertNotIn("uhttpd.main.no_symlinks='1'", hardening)
+        self.assertIn("uhttpd.main.no_symlinks='0'", hardening)
+
+    def test_ui_polish_assets_and_js_syntax(self):
+        polish_css = ROOT / 'files/www/luci-static/7dollar/tr3600-polish.css'
+        self.assertTrue(polish_css.is_file(), 'Missing 7Dollar polish CSS')
+        css_text = polish_css.read_text(encoding='utf-8')
+        for marker in ('.td-more-menu', '#content_syslog', '#file-manager-container', '.honk-page', '.honk-header-logo'):
+            self.assertIn(marker, css_text)
+
+        ext_patch = ROOT / 'patches-ext/luci-theme-7dollar/0001-tr3600-7dollar-polish-and-overflow-menu.patch'
+        self.assertTrue(ext_patch.is_file(), 'Missing 7Dollar overflow/polish patch')
+        patch_text = ext_patch.read_text(encoding='utf-8')
+        self.assertIn('tr3600-polish.css', patch_text)
+        self.assertIn('toggleMoreMenu', patch_text)
+
+        if subprocess.run(['which', 'node'], capture_output=True).returncode == 0:
+            for js_file in (
+                ROOT / 'package/luci-app-tr3600-fan/files/www/luci-static/resources/view/system/tr3600-fan.js',
+                ROOT / 'package/luci-app-tr3600-usb/files/www/luci-static/resources/view/system/tr3600-usb.js',
+            ):
+                res = subprocess.run(['node', '--check', str(js_file)], capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, f'node --check failed on {js_file}:\n{res.stderr}')
 
 
 if __name__ == '__main__':

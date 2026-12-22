@@ -1,0 +1,115 @@
+From: immortalwrt-cudy-tr3600
+Subject: [PATCH] 7dollar: load tr3600-polish.css and keep overflow pills in popover menu
+
+Load the TR3600 theme polish stylesheet after cascade.css and convert the
+top-bar 'More' button into a compact floating menu so the System group pills
+never collapse into a ragged two-row bar on desktop.
+
+---
+diff --git a/htdocs/luci-static/resources/menu-7dollar.js b/htdocs/luci-static/resources/menu-7dollar.js
+index 77939d5..128538e 100644
+--- a/htdocs/luci-static/resources/menu-7dollar.js
++++ b/htdocs/luci-static/resources/menu-7dollar.js
+@@ -106,18 +106,21 @@ return baseclass.extend({
+ 		items = g.list;
+ 		if (items.length < 2) return;
+ 
+-		/* everyday pages first; the rest wait behind "More" unless one of them is open */
++		/* everyday pages first; keep the bar single-row and show overflow pages in a dropdown menu */
+ 		const pill = (p, cls) => `<a href="${L.url(p.path)}" ${p === current ? 'class="on" aria-current="page"' : `class="${cls || ''}"`}>${esc(p.title)}</a>`;
+ 		const rest = items.filter(p => g.pages.indexOf(p.path) < 0);
+-		const fold = rest.length > 1 && rest.indexOf(current) < 0;
+-		box.innerHTML = (fold ? items.filter(p => rest.indexOf(p) < 0) : items).map(p => pill(p)).join('')
+-			+ (fold ? `<a href="#" role="button" class="fold">${esc(T('更多', 'More', 'Ещё'))}${icon('chev')}</a>` : '');
+-		if (fold)
+-			box.lastChild.addEventListener('click', ev => {
++		const fold = rest.length > 1;
++		const visible = fold ? items.filter(p => rest.indexOf(p) < 0 || p === current) : items;
++		box.innerHTML = visible.map(p => pill(p)).join('')
++			+ (fold ? `<a href="#" role="button" class="fold" aria-haspopup="menu" aria-expanded="false">${esc(T('更多', 'More', 'Ещё'))}${icon('chev')}</a>` : '');
++		if (fold) {
++			const trigger = box.lastChild;
++			trigger.addEventListener('click', ev => {
+ 				ev.preventDefault();
+-				ev.currentTarget.outerHTML = rest.map(p => pill(p, 'td-in')).join('');
+-				edge();
++				ev.stopPropagation();
++				this.toggleMoreMenu(trigger, rest, current);
+ 			});
++		}
+ 		const on = box.querySelector('.on');
+ 		if (on && on.scrollIntoView) box.scrollLeft = Math.max(0, on.offsetLeft - 40);
+ 
+@@ -130,6 +133,49 @@ return baseclass.extend({
+ 		edge();
+ 	},
+ 
++	toggleMoreMenu(trigger, rest, current) {
++		const existing = document.querySelector('.td-more-menu:not(.td-out)');
++		if (existing) {
++			if (existing._close) existing._close();
++			else td.leave(existing);
++			return;
++		}
++
++		const menu = td.html(`<div class="td-more-menu${rest.length >= 6 ? ' td-more-grid' : ''}" role="menu" aria-label="${esc(T('更多', 'More', 'Ещё'))}">${
++			rest.map(p => `<a href="${L.url(p.path)}" role="menuitem"${p === current ? ' class="on" aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')
++		}</div>`);
++		document.body.appendChild(menu);
++
++		const place = () => {
++			const tr = trigger.getBoundingClientRect();
++			const mw = menu.offsetWidth || 240;
++			const mh = menu.offsetHeight || 200;
++			const left = Math.max(12, Math.min(tr.left, window.innerWidth - mw - 12));
++			const below = window.innerHeight - tr.bottom - 12;
++			const top = (below >= Math.min(mh, 180) || tr.top < below)
++				? Math.min(tr.bottom + 8, window.innerHeight - mh - 12)
++				: Math.max(12, tr.top - mh - 8);
++			menu.style.left = left + 'px';
++			menu.style.top = Math.max(12, top) + 'px';
++		};
++		place();
++		trigger.setAttribute('aria-expanded', 'true');
++
++		const onDocClick = ev => {
++			if (!menu.contains(ev.target) && ev.target !== trigger && !trigger.contains(ev.target))
++				close();
++		};
++		const close = menu._close = () => {
++			trigger.setAttribute('aria-expanded', 'false');
++			document.removeEventListener('click', onDocClick, true);
++			window.removeEventListener('resize', close);
++			td.leave(menu);
++		};
++
++		document.addEventListener('click', onDocClick, true);
++		window.addEventListener('resize', close);
++	},
++
+ 	renderTabs(node, url, level) {
+ 		const container = document.getElementById('tabmenu');
+ 		const children = ui.menu.getChildren(node);
+@@ -251,7 +297,9 @@ return baseclass.extend({
+ 			const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target || {}).tagName || '') || (ev.target || {}).isContentEditable;
+ 			if ((ev.key == 'k' || ev.key == 'K') && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); this.openSearch() }
+ 			else if (ev.key == '/' && !typing && !document.body.classList.contains('modal-overlay-active')) { ev.preventDefault(); this.openSearch() }
+-			else if (ev.key == 'Escape') {   // closes the search or the phone sheet, whichever is open
++			else if (ev.key == 'Escape') {   // closes the search, overflow menu, or phone sheet
++				const more = document.querySelector('.td-more-menu:not(.td-out)');
++				if (more) { (more._close || (() => td.leave(more)))(); return; }
+ 				const pop = document.querySelector('.td-pop:not(.td-out)');
+ 				if (pop) (pop._close || (() => td.leave(pop)))();
+ 			}
+diff --git a/ucode/template/themes/7dollar/header.ut b/ucode/template/themes/7dollar/header.ut
+index 497e4ce..edbbfca 100644
+--- a/ucode/template/themes/7dollar/header.ut
++++ b/ucode/template/themes/7dollar/header.ut
+@@ -33,6 +33,7 @@
+ 			(function(r){if(r.getAttribute('data-mode')!=='auto')return;var d=window.matchMedia('(prefers-color-scheme: dark)').matches;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-darkmode',d)})(document.documentElement);
+ 		</script>
+ 		<link rel="stylesheet" href="{{ media }}/cascade.css?v={{ ver }}">
++		<link rel="stylesheet" href="{{ media }}/tr3600-polish.css?v={{ ver }}">
+ 		<link rel="icon" href="{{ media }}/logo.svg?v={{ ver }}" type="image/svg+xml">
+ 		<link rel="apple-touch-icon" href="{{ media }}/logo.svg?v={{ ver }}">
+ 		{% if (node?.css): %}

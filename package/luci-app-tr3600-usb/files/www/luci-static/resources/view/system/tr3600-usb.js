@@ -128,19 +128,19 @@ return view.extend({
 		}, 10);
 		return E('div', {}, [
 			E('h2', {}, 'USB 设备与上网管理'),
-			E('div', { 'class': 'cbi-section' }, [E('h3', {}, '已连接设备'), devices, E('p', {}, refresh), freshness]),
+			E('div', { 'class': 'cbi-section' }, [E('h3', {}, '已连接设备'), devices, E('div', { 'class': 'control-group', style: 'margin:12px 0 8px' }, [refresh]), freshness]),
 			E('div', { 'class': 'cbi-section' }, [E('h3', {}, '硬盘'), disks,
-				E('p', {}, '插入的硬盘会自动挂载到 /mnt；需要固定位置时在“挂载点”设置。'),
-				E('p', {}, [link('admin/system/mounts', '管理挂载点')])]),
+				E('p', { 'class': 'cbi-section-descr', style: 'margin-top:10px' }, '插入的硬盘会自动挂载到 /mnt；需要固定位置时在“挂载点”设置。'),
+				E('div', { 'class': 'control-group' }, [link('admin/system/mounts', '管理挂载点')])]),
 			E('div', { 'class': 'cbi-section' }, [E('h3', {}, '手机 USB 共享 / USB 网卡上网'), wan, notice,
 				row('USB 网络设备', select), row('路由优先级', metric),
-				E('p', {}, [apply, ' ', off, ' ', retry, ' ', link('admin/network/network', '详细接口设置')]),
+				E('div', { 'class': 'control-group', style: 'margin:12px 0' }, [apply, off, retry, link('admin/network/network', '详细接口设置')]),
 				failover,
-				E('p', {}, toggle),
+				E('div', { 'class': 'control-group', style: 'margin:10px 0 12px' }, [toggle]),
 				E('p', { 'class': 'cbi-section-description' }, '网线连着但上游断网后，通常 20 秒内改用 USB；有线稳定恢复约半分钟后切回，反复断网时等得更久。切换时已有连接会断开重连。只有网线和 USB 上网卡都接通时才运行检测，U 盘、硬盘、未开启网络共享的手机不会触发；USB 平时几乎不耗流量。'),
 				E('p', { 'class': 'cbi-section-description' }, '使用 DHCP 获取 IPv4 地址与 DNS。默认优先级 200；保持现有 WAN 优先。4G/5G 模块的 QMI、MBIM、串口拨号需另行安装协议支持。')]),
 			E('div', { 'class': 'cbi-section' }, [E('h3', {}, '驱动与兼容性'),
-				E('p', {}, '当前内核：' + data.kernel),
+				E('p', { 'class': 'cbi-section-descr' }, '当前内核：' + data.kernel),
 				support])
 		]);
 	},

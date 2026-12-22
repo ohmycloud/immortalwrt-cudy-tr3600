@@ -60,8 +60,8 @@ def fetch_commit_summary(url, branch, old_sha, new_sha, max_commits=40):
     return lines, security
 
 
-def verify_patches_against(url, commit):
-    patches = sorted((ROOT / 'patches').glob('*.patch'))
+def verify_patches_against(url, commit, patch_dir=None):
+    patches = sorted((patch_dir or (ROOT / 'patches')).glob('*.patch'))
     if not patches:
         return
     with tempfile.TemporaryDirectory() as td:
@@ -125,6 +125,14 @@ def main():
         print('Verifying TR3600 patches against new ImmortalWrt commit ...', flush=True)
         verify_patches_against(data['immortalwrt']['url'], data['immortalwrt']['commit'])
         print('All patches apply cleanly.')
+
+    if args.check_patches:
+        for pkg_name, spec in data.get('external_packages', {}).items():
+            ext_dir = ROOT / 'patches-ext' / pkg_name
+            if ext_dir.is_dir() and any(u[0] == f'external_packages.{pkg_name}' for u in updates):
+                print(f'Verifying {pkg_name} patches against {spec["commit"][:10]} ...', flush=True)
+                verify_patches_against(spec['url'], spec['commit'], patch_dir=ext_dir)
+                print(f'All {pkg_name} patches apply cleanly.')
 
     if args.write:
         SOURCES_PATH.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')

@@ -111,6 +111,11 @@ def install_feeds(use_latest=False):
         target_dir = SRC / spec['target']
         print(f'Fetching {pkg_name} ({ref[:10]}) -> {spec["target"]} ...', flush=True)
         clone_pinned(spec['url'], ref, target_dir)
+        ext_patch_dir = ROOT / 'patches-ext' / pkg_name
+        if ext_patch_dir.is_dir():
+            for patch in sorted(ext_patch_dir.glob('*.patch')):
+                print(f'Applying {pkg_name}/{patch.name} ...', flush=True)
+                run('git', 'apply', patch, cwd=target_dir)
 
     if LOCK.get('external_packages'):
         run('./scripts/feeds', 'update', '-i')
