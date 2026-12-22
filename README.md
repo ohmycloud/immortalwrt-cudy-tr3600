@@ -14,7 +14,7 @@
 | **默认主题** | **[7Dollar](https://github.com/itsmaiGe/luci-theme-7dollar)**（`luci-theme-7dollar`，卡片式首页、`⌘K` 快速搜索、5 套配色与深浅色自适应） |
 | **透明代理** | **[openwrt-honk](https://github.com/kenzok8/openwrt-honk)**（`honk` + `luci-app-honk` + Doona 面板 + 官方 `v2ray-geoip`/`v2ray-geosite`），内核完整开启 `DEBUG_INFO_BTF`、`CGROUP_BPF`、`FUNCTION_TRACER`、`DYNAMIC_FTRACE`（支持原生 UDP 接收追踪不降级） |
 | **散热风扇** | PWM0 硬件修复 + 无级温控曲线 LuCI 管理页（`luci-app-tr3600-fan`，支持安静/均衡/强力/全速预设与 2–8 点自定义，90°C 强制全速，95°C 内核级兜底） |
-| **默认安全加固** | LAN `192.168.10.1`、LuCI HTTPS 强制跳转、SSH/ttyd/Samba4 仅绑定 LAN、首次启动加密 Wi-Fi（WPA2/WPA3-SAE）、严格 `firewall4`、内核 `sysctl` 防欺骗/防重定向/限制非特权 BPF、关闭冲突 Flow Offloading（保障 Honk eBPF 稳定分流） |
+| **默认安全加固** | LAN `192.168.10.1`、LuCI HTTPS 强制跳转、SSH/ttyd/Ksmbd 仅绑定 LAN、首次启动加密 Wi-Fi（WPA2/WPA3-SAE）、严格 `firewall4`、内核 `sysctl` 防欺骗/防重定向/限制非特权 BPF、关闭冲突 Flow Offloading（保障 Honk eBPF 稳定分流） |
 
 ## 默认集成的可选服务（均可在编译时单独开关）
 
@@ -23,14 +23,19 @@
 | `mlo_steering` | **开** | Wi-Fi 7 MLO 管理页（`luci-app-tr3600-mlo`）+ MT7987B 双核 RPS/RFS 转发优化（`tr3600-packet-steering`） |
 | `sqm` | **开** | SQM 智能流控防卡顿（`luci-app-sqm` + CAKE） |
 | `wireguard` | **开** | WireGuard VPN（`luci-proto-wireguard` + `wireguard-tools` + `kmod-wireguard`） |
-| `tailscale` | **开** | Tailscale 异地组网（`luci-app-tailscale-community` + `tailscale`，默认不自启，配置后开启） |
 | `usb_suite` | **开** | USB 上网（中兴 F40/F50 Pro、手机共享、USB 网卡）与断网自动切换 + USB 存储（ext4/FAT/exFAT/NTFS3 + `block-mount`） |
 | `ddns` | **开** | 动态域名 DDNS（Cloudflare、阿里云、腾讯云 DNSPod v3） |
-| `admin_tools` | **开** | 网页终端 `ttyd`（仅 LAN）+ 文件管理器 + 磁盘管理 |
-| `samba4` | **开** | Samba4 局域网文件共享（仅 LAN、禁用 SMBv1、默认关闭按需启用） |
+| `admin_tools` | **开** | 网页终端 `ttyd`（仅 LAN）+ 文件管理器 + 磁盘管理（不含 `btrfs-progs`） |
+| `ksmbd` | **开** | Ksmbd Linux 6.12 内核原生 SMB3 局域网文件共享（仅 LAN、禁用 SMBv1、默认关闭按需启用，体积极小且 2.5G 吞吐更快） |
 | `wol_upnp` | **开** | 网络唤醒 WoL + UPnP（默认安全模式且关闭，按需开启） |
+| `tailscale` | 关 | Tailscale 异地组网（体积 ~10.6 MiB；内核依赖 `kmod-tun` 已内置，**强烈推荐刷机后一行 `apk` 装入 140 MiB 的 `rootfs_data`**） |
+| `samba4` | 关 | Samba4 局域网文件共享（体积 ~10.4 MiB，如无特殊需求推荐使用默认内置的 `ksmbd`） |
 
-> **双槽容量自动守护**：TR3600 原厂 UBI 双槽可长期安全交替升级的单槽上限约 `324 LEB`（~39.2 MiB）。`scripts/verify.py` 会在编译后自动计算 `kernel + rootfs` 的 LEB 占用并在超限时中止发布；如自定义增编大体积组件触发超限，可按需取消 `tailscale` 或 `samba4` 后重新编译。
+> **双槽容量自动守护 & 140 MiB Overlay 合理利用**：TR3600 原厂 UBI 双槽中，单槽只读固件安全上限为 `324 LEB`（~39.2 MiB），但共享数据分区 `rootfs_data` 高达 **140.1 MiB**。固件默认开启 1 MiB SquashFS 块压缩并使用轻量内核级 `ksmbd`，单槽占用仅约 ~235 LEB；需要 Tailscale 时，在路由器 SSH 中直接执行：
+> ```sh
+> apk update && apk add tailscale luci-app-tailscale-community
+> ```
+> 即可安装到 `rootfs_data`（所有内核依赖 `kmod-tun` 已内置，无内核版本不匹配问题）。
 
 ## 首次登录后（默认凭据与网络）
 

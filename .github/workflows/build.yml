@@ -16,10 +16,6 @@ on:
         description: WireGuard VPN（轻量内网穿透/加密隧道）
         type: boolean
         default: true
-      tailscale:
-        description: Tailscale 异地组网（免公网 IP 远程回连）
-        type: boolean
-        default: true
       usb_suite:
         description: USB 上网与断网自动切换 + USB 存储（手机共享/随身 Wi-Fi/exFAT/NTFS3/ext4）
         type: boolean
@@ -29,17 +25,25 @@ on:
         type: boolean
         default: true
       admin_tools:
-        description: 网页终端 ttyd + 文件管理 + 磁盘管理（仅限 LAN）
+        description: 网页终端 ttyd + 文件管理 + 磁盘管理（仅限 LAN，不含 btrfs）
         type: boolean
         default: true
-      samba4:
-        description: Samba4 局域网文件共享（仅限 LAN，禁用 SMBv1）
+      ksmbd:
+        description: Ksmbd 内核原生 SMB3 局域网文件共享（仅限 LAN，极轻量且高速）
         type: boolean
         default: true
       wol_upnp:
         description: 网络唤醒 WoL + UPnP（默认安全模式，按需开启）
         type: boolean
         default: true
+      tailscale:
+        description: Tailscale 异地组网（体积约 10.6 MiB，建议改用刷后 apk add 装入 140 MiB overlay）
+        type: boolean
+        default: false
+      samba4:
+        description: Samba4 局域网文件共享（体积约 10.4 MiB，与 ksmbd 二选一）
+        type: boolean
+        default: false
       use_latest_upstream:
         description: 使用 ImmortalWrt openwrt-25.12 官方最新提交（否则使用 sources.json 锁定提交）
         type: boolean
@@ -107,7 +111,8 @@ jobs:
         run: bash tests/run-all.sh immortalwrt
 
       - name: Restore download cache
-        uses: actions/cache@v4
+        id: dl-cache
+        uses: actions/cache/restore@v4
         with:
           path: immortalwrt/dl
           key: dl-25.12-${{ hashFiles('sources.json', 'config.seed', 'package/**/Makefile') }}
@@ -122,6 +127,13 @@ jobs:
             echo "::warning::第 ${attempt} 次下载未完全成功，正在重试..."
           done
           make -j1 V=s download
+
+      - name: Save download cache
+        if: always() && steps.dl-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: immortalwrt/dl
+          key: ${{ steps.dl-cache.outputs.cache-primary-key }}
 
       - name: Compile firmware
         working-directory: immortalwrt
@@ -158,10 +170,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: UNVERIFIED-logs-${{ github.run_number }}
+          include-hidden-files: true
           path: |
             build.log
             build-verbose.log
             immortalwrt/.config
+            immortalwrt/bin/targets/mediatek/filogic/*.manifest
           if-no-files-found: ignore
           retention-days: 7
 

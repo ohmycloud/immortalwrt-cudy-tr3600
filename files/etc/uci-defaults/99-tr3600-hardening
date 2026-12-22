@@ -53,6 +53,14 @@ if uci -q get upnpd.config >/dev/null; then
 	uci -q commit upnpd
 fi
 
+if uci -q get ksmbd.@globals[0] >/dev/null; then
+	uci -q set ksmbd.@globals[0].interface='lan'
+	uci -q set ksmbd.@globals[0].allow_legacy_protocols='0'
+	uci -q set ksmbd.@globals[0].allow_guest_ipc='0'
+	uci -q commit ksmbd
+	[ -x /etc/init.d/ksmbd ] && /etc/init.d/ksmbd disable >/dev/null 2>&1 || true
+fi
+
 if uci -q get samba4.@samba[0] >/dev/null; then
 	uci -q set samba4.@samba[0].interface='lan'
 	uci -q set samba4.@samba[0].allow_legacy_protocols='0'

@@ -59,7 +59,7 @@
 | --- | --- | --- |
 | **SQM QoS** | 已安装，待配置 | 在「网络 → SQM QoS」选择 WAN 接口（`eth0`），队列规则选 `cake` + `piece_of_cake.qos`，将上下行带宽设为实测值的 90–95% |
 | **WireGuard** | 已安装，按需建接口 | 在「网络 → 接口 → 添加新接口」选择 WireGuard，使用独立密钥对并合理配置防火墙区域 |
-| **Tailscale** | 已安装，默认关闭 | SSH 运行 `service tailscale enable && service tailscale start && tailscale up` 或在 LuCI 中配置，实现免公网 IP 安全回连内网 |
+| **Tailscale** | 未内置（`kmod-tun` 已就绪） | 利用 140 MiB 的 `rootfs_data` 安装：`apk update && apk add tailscale luci-app-tailscale-community`，随后执行 `service tailscale enable && service tailscale start && tailscale up` |
 | **DDNS** | 已安装，待配置 | 优先使用最小权限 API Token（如 Cloudflare Zone DNS Edit），避免使用全局 API Key |
-| **Samba4** | 已安装，默认关闭 | 已加固为仅限 `lan` 且禁用 SMBv1；插盘挂载后在 LuCI 添加共享目录并设访问口令再启用 |
+| **Ksmbd (SMB3)** | 已安装，默认关闭 | Linux 6.12 内核原生 SMB3 服务，已加固为仅限 `lan`、禁用 SMBv1 与 Guest IPC；插盘挂载后在 LuCI 添加共享与密码再启用 |
 | **WoL / UPnP** | WoL 可随时用；UPnP 默认关闭 | UPnP 已强制开启 `secure_mode=1`（仅允许客户端为自身 IP 映射端口），仅在确有游戏主机/P2P 需求时启用 |

@@ -205,6 +205,26 @@ def main():
             f'rootfs={r_bytes/1048576:.2f} MiB ({r_lebs} LEBs), '
             f'slot total={total_lebs}/{SLOT_SAFE_LEB_LIMIT} LEBs'
         )
+
+        # Print top 15 largest files in rootfs for quick size breakdown (best-effort)
+        unsquash = str(HOST_BIN / 'unsquashfs4')
+        try:
+            sized_files = []
+            for line in run_out(unsquash, '-lln', rootfs_sqsh).splitlines():
+                parts = line.split(None, 5)
+                if len(parts) == 6 and parts[0].startswith('-'):
+                    try:
+                        sized_files.append((int(parts[2]), parts[5].removeprefix('squashfs-root/')))
+                    except ValueError:
+                        pass
+            sized_files.sort(reverse=True)
+            if sized_files:
+                print('Top 15 largest uncompressed files in rootfs:')
+                for sz, rel in sized_files[:15]:
+                    print(f'  {sz / 1048576:6.2f} MiB  {rel}')
+        except Exception as exc:
+            print(f'Note: could not list rootfs file sizes ({exc})')
+
         if total_lebs > SLOT_SAFE_LEB_LIMIT:
             raise SystemExit(
                 f'Image exceeds safe TR3600 dual-slot A/B UBI limit '
@@ -216,8 +236,6 @@ def main():
 
         verify_dtb(kernel_fit, tmp)
 
-        # Inspect rootfs listing once for fast verification
-        unsquash = str(HOST_BIN / 'unsquashfs4')
         listing = set(
             line.removeprefix('squashfs-root/')
             for line in run_out(unsquash, '-lc', rootfs_sqsh).splitlines()

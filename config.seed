@@ -3,6 +3,7 @@ CONFIG_TARGET_mediatek=y
 CONFIG_TARGET_mediatek_filogic=y
 CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y
 CONFIG_TARGET_ROOTFS_SQUASHFS=y
+CONFIG_TARGET_SQUASHFS_BLOCK_SIZE=1024
 CONFIG_TARGET_ROOTFS_INITRAMFS=y
 CONFIG_TARGET_ROOTFS_INITRAMFS_SEPARATE=y
 CONFIG_TARGET_INITRAMFS_COMPRESSION_XZ=y
@@ -75,6 +76,9 @@ CONFIG_PACKAGE_kmod-nft-socket=y
 CONFIG_PACKAGE_kmod-nft-tproxy=y
 CONFIG_PACKAGE_kmod-tun=y
 
+# Keep diskman lean (skip ~1.2 MiB btrfs-progs; ext4/exfat/vfat/ntfs3 stay included)
+# CONFIG_PACKAGE_luci-app-diskman_INCLUDE_btrfs_progs is not set
+
 # >>> optional features, written by scripts/select_features.py
 # mlo_steering: Wi-Fi 7 MLO 管理与 2.5G 双核转发优化（luci-app-tr3600-mlo + packet-steering）
 CONFIG_PACKAGE_luci-app-tr3600-mlo=y
@@ -90,9 +94,6 @@ CONFIG_PACKAGE_kmod-ifb=y
 CONFIG_PACKAGE_luci-proto-wireguard=y
 CONFIG_PACKAGE_wireguard-tools=y
 CONFIG_PACKAGE_kmod-wireguard=y
-# tailscale: Tailscale 异地组网（免公网 IP 远程回连）
-CONFIG_PACKAGE_luci-app-tailscale-community=y
-CONFIG_PACKAGE_tailscale=y
 # usb_suite: USB 上网与断网自动切换 + USB 存储（手机共享/随身 Wi-Fi/exFAT/NTFS3/ext4）
 CONFIG_PACKAGE_luci-app-tr3600-usb=y
 CONFIG_PACKAGE_kmod-usb3=y
@@ -123,20 +124,27 @@ CONFIG_PACKAGE_ddns-scripts-services=y
 CONFIG_PACKAGE_ddns-scripts-cloudflare=y
 CONFIG_PACKAGE_ddns-scripts-aliyun=y
 CONFIG_PACKAGE_ddns-scripts-dnspod-v3=y
-# admin_tools: 网页终端 ttyd + 文件管理 + 磁盘管理（仅限 LAN）
+# admin_tools: 网页终端 ttyd + 文件管理 + 磁盘管理（仅限 LAN，不含 btrfs）
 CONFIG_PACKAGE_luci-app-ttyd=y
 CONFIG_PACKAGE_luci-i18n-ttyd-zh-cn=y
 CONFIG_PACKAGE_luci-app-filemanager=y
 CONFIG_PACKAGE_luci-i18n-filemanager-zh-cn=y
 CONFIG_PACKAGE_luci-app-diskman=y
 CONFIG_PACKAGE_luci-i18n-diskman-zh-cn=y
-# samba4: Samba4 局域网文件共享（仅限 LAN，禁用 SMBv1）
-CONFIG_PACKAGE_luci-app-samba4=y
-CONFIG_PACKAGE_luci-i18n-samba4-zh-cn=y
-CONFIG_PACKAGE_samba4-server=y
+# ksmbd: Ksmbd 内核原生 SMB3 局域网文件共享（仅限 LAN，极轻量且高速）
+CONFIG_PACKAGE_luci-app-ksmbd=y
+CONFIG_PACKAGE_luci-i18n-ksmbd-zh-cn=y
+CONFIG_PACKAGE_ksmbd-server=y
 # wol_upnp: 网络唤醒 WoL + UPnP（默认安全模式，按需开启）
 CONFIG_PACKAGE_luci-app-wol=y
 CONFIG_PACKAGE_luci-i18n-wol-zh-cn=y
 CONFIG_PACKAGE_luci-app-upnp=y
 CONFIG_PACKAGE_luci-i18n-upnp-zh-cn=y
+# tailscale: Tailscale 异地组网（体积约 10.6 MiB，建议改用刷后 apk add 装入 140 MiB overlay）
+# CONFIG_PACKAGE_luci-app-tailscale-community is not set
+# CONFIG_PACKAGE_tailscale is not set
+# samba4: Samba4 局域网文件共享（体积约 10.4 MiB，与 ksmbd 二选一）
+# CONFIG_PACKAGE_luci-app-samba4 is not set
+# CONFIG_PACKAGE_luci-i18n-samba4-zh-cn is not set
+# CONFIG_PACKAGE_samba4-server is not set
 # <<< optional features

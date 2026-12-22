@@ -41,17 +41,6 @@
       "www/luci-static/resources/protocol/wireguard.js"
     ]
   },
-  "tailscale": {
-    "title": "Tailscale 异地组网（免公网 IP 远程回连）",
-    "default": true,
-    "packages": [
-      "luci-app-tailscale-community",
-      "tailscale"
-    ],
-    "files": [
-      "usr/sbin/tailscaled"
-    ]
-  },
   "usb_suite": {
     "title": "USB 上网与断网自动切换 + USB 存储（手机共享/随身 Wi-Fi/exFAT/NTFS3/ext4）",
     "default": true,
@@ -107,7 +96,7 @@
     ]
   },
   "admin_tools": {
-    "title": "网页终端 ttyd + 文件管理 + 磁盘管理（仅限 LAN）",
+    "title": "网页终端 ttyd + 文件管理 + 磁盘管理（仅限 LAN，不含 btrfs）",
     "default": true,
     "packages": [
       "luci-app-ttyd",
@@ -122,16 +111,17 @@
       "usr/share/luci/menu.d/luci-app-filemanager.json"
     ]
   },
-  "samba4": {
-    "title": "Samba4 局域网文件共享（仅限 LAN，禁用 SMBv1）",
+  "ksmbd": {
+    "title": "Ksmbd 内核原生 SMB3 局域网文件共享（仅限 LAN，极轻量且高速）",
     "default": true,
     "packages": [
-      "luci-app-samba4",
-      "luci-i18n-samba4-zh-cn",
-      "samba4-server"
+      "luci-app-ksmbd",
+      "luci-i18n-ksmbd-zh-cn",
+      "ksmbd-server"
     ],
     "files": [
-      "etc/init.d/samba4"
+      "etc/init.d/ksmbd",
+      "usr/sbin/ksmbd.mountd"
     ]
   },
   "wol_upnp": {
@@ -146,6 +136,29 @@
     "files": [
       "usr/bin/etherwake",
       "etc/init.d/miniupnpd"
+    ]
+  },
+  "tailscale": {
+    "title": "Tailscale 异地组网（体积约 10.6 MiB，建议改用刷后 apk add 装入 140 MiB overlay）",
+    "default": false,
+    "packages": [
+      "luci-app-tailscale-community",
+      "tailscale"
+    ],
+    "files": [
+      "usr/sbin/tailscaled"
+    ]
+  },
+  "samba4": {
+    "title": "Samba4 局域网文件共享（体积约 10.4 MiB，与 ksmbd 二选一）",
+    "default": false,
+    "packages": [
+      "luci-app-samba4",
+      "luci-i18n-samba4-zh-cn",
+      "samba4-server"
+    ],
+    "files": [
+      "etc/init.d/samba4"
     ]
   }
 }
