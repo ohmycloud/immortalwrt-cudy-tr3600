@@ -225,7 +225,7 @@ index 0000000..1111111
 +			nvmem-cells = <&eeprom_factory_0>;
 +			nvmem-cell-names = "eeprom";
 +
-+			/* Vendor layout: 2.4 GHz shares base MAC, 5 GHz uses base + 2. */
++			/* Vendor layout: 2.4 GHz shares base MAC, 5 GHz uses base + 0x10 (16). */
 +			band@0 {
 +				reg = <0>;
 +				nvmem-cells = <&macaddr_bdinfo_de00 0>;
@@ -234,7 +234,7 @@ index 0000000..1111111
 +
 +			band@1 {
 +				reg = <1>;
-+				nvmem-cells = <&macaddr_bdinfo_de00 2>;
++				nvmem-cells = <&macaddr_bdinfo_de00 16>;
 +				nvmem-cell-names = "mac-address";
 +			};
 +		};

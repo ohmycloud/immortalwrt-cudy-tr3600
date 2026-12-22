@@ -47,6 +47,7 @@
 
 - **网络 → Wi-Fi 7 / MLO**（`luci-app-tr3600-mlo`）可查看和配置多链路聚合（MLO），建议开启 WPA3-SAE。
 - `tr3600-packet-steering` 已在默认配置中开启 `packet_steering=1`，自动在双核 Cortex-A53 上分配软中断与接收流。
+- **25.12 多 AP 漫游（802.11r/k/v）提示**：25.12 搭载的 `hostapd` 2.12-devel 已移除废弃参数 `bss_transition` / `ieee80211v` / `wnm_sleep_mode`（BSS Transition 默认常开）。手动配置漫游时只需设置 `ieee80211r` / `ft_psk_generate_local` / `mobility_domain` / `ieee80211k`，切勿在 `/etc/config/wireless` 中写入 `option ieee80211v '1'`，否则会导致 AP 启动失败。
 
 ### 5. USB 上网与断网自动切换（`luci-app-tr3600-usb`）
 

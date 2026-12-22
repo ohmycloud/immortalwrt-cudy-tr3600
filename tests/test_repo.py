@@ -95,6 +95,27 @@ class RepoIntegrityTests(unittest.TestCase):
             actual = hashlib.sha256(path.read_bytes()).hexdigest()
             self.assertEqual(actual, expected, f'Hash mismatch for {rel}')
 
+    def test_dts_hardware_fixes_present(self):
+        dts_patch = (ROOT / 'patches/0001-mediatek-filogic-add-cudy-tr3600-v1-board-support.patch').read_text(
+            encoding='utf-8'
+        )
+        required_snippets = [
+            '+		led-boot = &led_status_red;',
+            '+		led-running = &led_status_white;',
+            '+			color = <LED_COLOR_ID_WHITE>;',
+            '+			gpios = <&pio 48 GPIO_ACTIVE_LOW>;',
+            '+			color = <LED_COLOR_ID_RED>;',
+            '+			gpios = <&pio 46 GPIO_ACTIVE_LOW>;',
+            '+	pwms = <&pwm 0 50000>;',
+            '+	pinctrl-0 = <&pwm_pins>;',
+            '+		eee-broken-100tx;',
+            '+		eee-broken-1000t;',
+            '+			band@0 {\n+\t\t\t\treg = <0>;\n+\t\t\t\tnvmem-cells = <&macaddr_bdinfo_de00 0>;',
+            '+			band@1 {\n+\t\t\t\treg = <1>;\n+\t\t\t\tnvmem-cells = <&macaddr_bdinfo_de00 16>;',
+        ]
+        for snippet in required_snippets:
+            self.assertIn(snippet, dts_patch, f'Missing expected DTS hardware fix: {snippet!r}')
+
     def test_shell_scripts_syntax(self):
         sh_files = [
             ROOT / 'files/etc/board.d/99-tr3600-defaults',
