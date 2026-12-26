@@ -2,24 +2,24 @@
   "immortalwrt": {
     "url": "https://github.com/immortalwrt/immortalwrt.git",
     "branch": "openwrt-25.12",
-    "commit": "8801380bef723c416a802c27d1d7fd09a87167bf",
-    "revision": "25.12-8801380bef"
+    "commit": "8ad73ba681cad9344e94cd4ca2093d681fe28471",
+    "revision": "25.12-8ad73ba681"
   },
   "feeds": {
     "packages": {
       "url": "https://github.com/immortalwrt/packages.git",
       "branch": "openwrt-25.12",
-      "commit": "8d87bed9f6714dfdafe807aedf63f0a35e36b8cc"
+      "commit": "d9d90fbce5d96da98e82d631cdc9601fca70882b"
     },
     "luci": {
       "url": "https://github.com/immortalwrt/luci.git",
       "branch": "openwrt-25.12",
-      "commit": "f3a8385c9ed93ded6a6ed61ee481a08d6864dc99"
+      "commit": "5dac2a419ba34bf1c300a7aa54e0afc09489515d"
     },
     "routing": {
       "url": "https://github.com/openwrt/routing.git",
       "branch": "openwrt-25.12",
-      "commit": "bfe1c696846e6c5bf69df97d155f639879cf9729"
+      "commit": "373928afa46e63cbe273d037397b7ba52a47fb23"
     },
     "telephony": {
       "url": "https://github.com/openwrt/telephony.git",
@@ -36,8 +36,11 @@
     "honk": {
       "url": "https://github.com/kenzok8/openwrt-honk.git",
       "branch": "main",
-      "commit": "ef86bcb33cfb32fdc82f1735c5dfe8a9d63398eb",
-      "install": ["honk", "luci-app-honk"]
+      "commit": "cc523f574ad42a40342e1d05905c3a33ae2fb0ff",
+      "install": [
+        "honk",
+        "luci-app-honk"
+      ]
     }
   },
   "external_packages": {
