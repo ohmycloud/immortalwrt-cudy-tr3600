@@ -54,8 +54,9 @@ jobs:
           git add sources.json
           git commit -m "chore(upstream): sync ImmortalWrt openwrt-25.12 and feeds"
           git push --force origin "$branch"
-          if gh pr view "$branch" >/dev/null 2>&1; then
-            gh pr edit "$branch" --body-file sync-report.md
+          existing_pr="$(gh pr list --head "$branch" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" --body-file sync-report.md
           else
             gh pr create \
               --base main \
